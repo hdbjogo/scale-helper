@@ -234,8 +234,8 @@ function renderSide() {
       const n = sc.semis.length;
       h = seg("shapeMode", [["all", "Braço todo"], ["pos", "Posições"], ["nps", "3 por corda", n < 7]], S.shapeMode);
       if (S.shapeMode !== "all") {
-        const list = T.shapes(S.shapeMode, T.linearTuning(tuningNotes()), S.rootPc, sc);
-        h += `<div class="pos-grid">${list.map((x, i) => `<button class="chip" data-act="shape" data-v="${i}" aria-pressed="${S.shapeSel.includes(i)}">${i + 1}<small>casa ${x.start}</small></button>`).join("")}</div>`;
+        const list = shapeList(S.shapeMode, sc);
+        h += `<div class="pos-grid">${list.map((x, i) => `<button class="chip" data-act="shape" data-v="${i}" aria-pressed="${S.shapeSel.includes(i)}">${i + 1}<small>casa ${x.start}${x.copy ? "/" + (x.start + 12) : ""}</small></button>`).join("")}</div>`;
         h += `<div class="chips"><button class="chip" data-act="shapeAll">Marcar todas</button><button class="chip" data-act="shapeOne">Só uma</button></div>`;
         h += `<p class="hint">Toque em várias posições para marcar mais de uma; toque de novo para desmarcar. As setas ‹ › voltam a mostrar uma só.</p>`;
         h += sw("ghost", "Mostrar o resto da escala esmaecido", S.ghost);
@@ -282,6 +282,13 @@ function renderSide() {
 }
 
 // ======================= escalas =======================
+// Desenhos da escala; quando um desenho também começa dentro do braço uma oitava acima
+// (ex.: casa 0 → 12, casa 3 → 15), ganha a cópia: aparece marcado nos dois lugares ("casa 0/12").
+function shapeList(mode, scale) {
+  return T.shapes(mode, T.linearTuning(tuningNotes()), S.rootPc, scale).map((sh) => ({
+    ...sh, copy: sh.minF + 12 <= INSTR[S.inst].frets ? sh.notes.map((q) => ({ s: q.s, f: q.f + 12 })) : null,
+  }));
+}
 let scGeo = null, scModel = null;
 function renderScales() {
   const m = (scModel = scaleModel());
@@ -329,11 +336,11 @@ function drawScaleBoard() {
     return;
   }
   const tun = tuningNotes(), lt = T.linearTuning(tun);
-  const list = S.shapeMode === "all" ? [] : T.shapes(S.shapeMode, lt, S.rootPc, m.scale);
+  const list = S.shapeMode === "all" ? [] : shapeList(S.shapeMode, m.scale);
   const shape = list.length > 0; // há posições marcadas: o que fica fora delas aparece esmaecido
-  const inShape = shape && new Set(S.shapeSel.flatMap((i) => list[i].notes.map((q) => q.s + ":" + q.f)));
-  let F = INSTR[S.inst].frets;
-  for (const sh of list) F = Math.max(F, sh.maxF);
+  const inShape = shape && new Set(S.shapeSel.flatMap((i) => list[i].notes.concat(list[i].copy || []).map((q) => q.s + ":" + q.f)));
+  let F = INSTR[S.inst].frets; // o braço cresce se algum desenho (ou sua cópia na oitava) passar do fim
+  for (const sh of list) F = Math.max(F, sh.maxF, sh.copy ? sh.maxF + 12 : 0);
   const marks = [];
   for (let s = 0; s < tun.length; s++) for (let f = 0; f <= F; f++) {
     const n = m.byPc.get(mod(tun[s] + f, 12));
