@@ -19,6 +19,7 @@ window.Drums = (() => {
     { id: "rim", name: "Aro", key: "c" },
     { id: "cowbell", name: "Cowbell", key: "b" },
     { id: "floor", name: "Surdo", key: "f" },
+    { id: "floor2", name: "Surdo 2", key: "j" },
     { id: "kick", name: "Bumbo", key: "z" },
     { id: "hhp", name: "Chimbal (pé)", short: "Chimbal pé", key: "v" },
   ];
@@ -32,6 +33,7 @@ window.Drums = (() => {
     { id: "tom2", name: "Tom 2", parts: ["tom2"] },
     { id: "tom3", name: "Tom 3", parts: ["tom3"], extra: true },
     { id: "floor", name: "Surdo", parts: ["floor"] },
+    { id: "floor2", name: "Surdo 2", parts: ["floor2"], extra: true },
     { id: "crash", name: "Ataque", parts: ["crash"] },
     { id: "splash", name: "Splash", parts: ["splash"], extra: true },
     { id: "ride", name: "Condução", parts: ["ride", "bell"] },
@@ -130,19 +132,23 @@ window.Drums = (() => {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
   // ---------- desenho do kit (visto de cima) ----------
+  // altura do desenho: com o Surdo 2 ganha uma faixa embaixo (ele fica abaixo do surdo, ao lado do bumbo)
+  const kitH = () => (soundOf("floor2") ? 560 : 470);
   // st.rot: kit girado 90° (horário), bom para o celular em pé; os nomes giram junto.
   function kitSVG() {
     const drum = (p, cx, cy, r, label, extra = "") =>
       `<g class="dk-g" data-g="${p}"><circle class="dk-shell" cx="${cx}" cy="${cy}" r="${r}"/><circle class="dk-head" data-p="${p}" cx="${cx}" cy="${cy}" r="${r - 6}"/>` +
       `<text class="dk-lbl" x="${cx}" y="${cy + 5}">${label}</text>${extra}</g>`;
     const key = (k, x, y) => `<text class="dk-key" x="${x}" y="${y}">${k.toUpperCase()}</text>`;
-    return `<svg class="dk" viewBox="${st.rot ? "0 0 470 640" : "0 0 640 470"}" role="img" aria-label="Bateria">
-      <g${st.rot ? ' transform="translate(470 0) rotate(90)"' : ""}>
+    const KH = kitH();
+    return `<svg class="dk" viewBox="${st.rot ? `0 0 ${KH} 640` : `0 0 640 ${KH}`}" role="img" aria-label="Bateria">
+      <g${st.rot ? ` transform="translate(${KH} 0) rotate(90)"` : ""}>
       <g class="dk-g" data-g="splash"><circle class="dk-cym" data-p="splash" cx="335" cy="78" r="44"/><circle class="dk-bolt" cx="335" cy="78" r="4"/>
         <text class="dk-lbl dk-sm" x="335" y="70">Splash</text>${key("t", 335, 96)}</g>
       <g class="dk-g" data-g="china"><circle class="dk-cym dk-china" data-p="china" cx="598" cy="282" r="38"/><circle class="dk-bolt" cx="598" cy="282" r="4"/>
         <text class="dk-lbl dk-sm" x="598" y="276">China</text>${key("g", 598, 300)}</g>
       ${drum("tom3", 590, 422, 42, "Tom 3", key("h", 590, 444))}
+      ${drum("floor2", 480, 492, 62, "Surdo 2", key("j", 480, 516))}
       <g class="dk-g" data-g="cowbell"><rect class="dk-pedal" data-p="cowbell" x="298" y="261" width="64" height="25" rx="7"/>
         <text class="dk-small dk-on" x="330" y="278">Cowbell</text></g>
       <g class="dk-g" data-g="kick"><rect class="dk-shell" x="250" y="290" width="160" height="150" rx="22"/>
@@ -182,7 +188,7 @@ window.Drums = (() => {
   function spread(svg) {
     const r = svg.getBoundingClientRect();
     if (r.width < 60 || r.height < 60) return;
-    const W = r.width, H = r.height, Lw = st.rot ? 470 : 640, Lh = st.rot ? 640 : 470;
+    const KH = kitH(), W = r.width, H = r.height, Lw = st.rot ? KH : 640, Lh = st.rot ? 640 : KH;
     const sx = W / Lw, sy = H / Lh, sc = Math.min(sx, sy), NS = "http://www.w3.org/2000/svg";
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.firstElementChild.removeAttribute("transform");
@@ -190,7 +196,7 @@ window.Drums = (() => {
       const sh = g.querySelector("circle, rect"), n = (a) => +sh.getAttribute(a);
       const cx = sh.tagName === "circle" ? n("cx") : n("x") + n("width") / 2;
       const cy = sh.tagName === "circle" ? n("cy") : n("y") + n("height") / 2;
-      const X = st.rot ? 470 - cy : cx, Y = st.rot ? cx : cy; // centro da peça no desenho (girado ou não)
+      const X = st.rot ? KH - cy : cx, Y = st.rot ? cx : cy; // centro da peça no desenho (girado ou não)
       const w = document.createElementNS(NS, "g"); // embrulho: a animação do toque continua no .dk-g
       w.setAttribute("transform", `translate(${X * sx} ${Y * sy}) scale(${sc})${st.rot ? " rotate(90)" : ""} translate(${-cx} ${-cy})`);
       g.parentNode.insertBefore(w, g); w.appendChild(g);

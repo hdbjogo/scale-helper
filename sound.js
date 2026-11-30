@@ -371,7 +371,7 @@ window.Sound = (() => {
   // hm/hhp/hd = chimbal (metal, brilho, decaimento), tf/td/tsw/tn = tons (afinações, sustentação, queda, ataque)
   // cm/cd/cl = ataque (prato), rf/rd = condução; lp/crush/drive = filtro, "bits" e saturação no fim
   const KIT_BASE = { kf: 48, ks: 110, kr: 32, kd: 7, kc: 0.35, kl: 0.5, shp: 1200, sn: 0.75, snd: 15, st1: 185, st2: 330, sto: 1, sl: 0.32, brush: false,
-    hm: 1.9, hhp: 7000, hd: 1, tf: [200, 150, 98], td: 1, tsw: 0.45, tn: 0.5, cm: 3.1, cd: 1.6, cl: 2.6, rf: 1, rd: 1, lp: 0, crush: 0, drive: 0 };
+    hm: 1.9, hhp: 7000, hd: 1, tf: [200, 150, 98], td: 1, tsw: 0.12, tn: 0.5, cm: 3.1, cd: 1.6, cl: 2.6, rf: 1, rd: 1, lp: 0, crush: 0, drive: 0 };
   const JAZZ = { kf: 66, ks: 45, kr: 25, kd: 8, kc: 0.15, kl: 0.45, shp: 2200, sn: 0.55, snd: 19, st1: 245, st2: 410, tf: [270, 205, 145], td: 0.85, tsw: 0.2, hm: 1.6, cm: 2.5, rd: 0.75, rf: 0.85 };
   const KITS = {
     acustica: { name: "Acústica" },
@@ -379,7 +379,7 @@ window.Sound = (() => {
     jazz: { name: "Jazz", ...JAZZ },
     vassoura: { name: "Jazz (vassourinha)", ...JAZZ, brush: true, hd: 1.3, kc: 0.05 },
     e808: { name: "Eletrônica 808", kf: 49, ks: 70, kr: 22, kd: 2, kc: 0.05, kl: 1.5, shp: 1800, sn: 0.6, snd: 16, st1: 175, st2: 325, sto: 1.6, sl: 0.3, tf: [190, 140, 95], td: 0.6, tsw: 0.25, tn: 0 },
-    e909: { name: "Eletrônica 909", kf: 52, ks: 240, kr: 48, kd: 5.5, kc: 0.55, kl: 0.55, shp: 1400, sn: 1.05, snd: 13, st1: 195, sl: 0.35, drive: 1.3, tf: [210, 160, 110], tsw: 0.35 },
+    e909: { name: "Eletrônica 909", kf: 52, ks: 240, kr: 48, kd: 5.5, kc: 0.55, kl: 0.55, shp: 1400, sn: 1.05, snd: 13, st1: 195, sl: 0.35, drive: 1.3, tf: [210, 160, 110], tsw: 0.15 },
     lofi: { name: "Lo-fi", lp: 3800, crush: 6, drive: 1.4, kd: 8, snd: 18 },
   };
   function drumData(name, sr, K) {
@@ -417,9 +417,10 @@ window.Sound = (() => {
       d = biquad(biquad(metal(sr, L(len), K.hm), sr, "hp", K.hhp, 0.7), sr, "bp", 10000, 0.8);
       const nz = biquad(noiseArr(d.length), sr, "hp", 8000, 0.7);
       for (let i = 0; i < d.length; i++) d[i] = (d[i] + nz[i] * 0.4) * Math.exp(-(i / sr) * dec);
-    } else if (name === "tom1" || name === "tom2" || name === "floor" || name === "tom3") {
-      const k = { tom1: 0, tom2: 1, floor: 2, tom3: 3 }[name];
-      const f0 = k === 3 ? Math.sqrt(K.tf[1] * K.tf[2]) : K.tf[k], dec = [7, 6, 4.5, 5.2][k] * K.td; // tom 3: entre o tom 2 e o surdo
+    } else if (name === "tom1" || name === "tom2" || name === "floor" || name === "tom3" || name === "floor2") {
+      const k = { tom1: 0, tom2: 1, floor: 2, tom3: 3, floor2: 4 }[name];
+      // tom 3: entre o tom 2 e o surdo; surdo 2: abaixo do surdo
+      const f0 = k === 3 ? Math.sqrt(K.tf[1] * K.tf[2]) : k === 4 ? K.tf[2] * 0.8 : K.tf[k], dec = [7, 6, 4.5, 5.2, 4][k] * K.td;
       d = new Float32Array(L(0.8 / Math.min(1, K.td)));
       let ph = 0;
       const nz = biquad(noiseArr(L(0.03)), sr, "bp", f0 * 6, 1);
@@ -461,7 +462,7 @@ window.Sound = (() => {
     if (K.lp) biquad(d, sr, "lp", K.lp, 0.7);
     return d;
   }
-  const DRUM_LEVEL = { kick: 1, snare: 0.85, rim: 0.6, hhc: 0.42, hho: 0.42, hhp: 0.32, tom1: 0.8, tom2: 0.8, floor: 0.85, crash: 0.5, ride: 0.42, bell: 0.5, splash: 0.45, china: 0.45, tom3: 0.8, cowbell: 0.45 };
+  const DRUM_LEVEL = { kick: 1, snare: 0.85, rim: 0.6, hhc: 0.42, hho: 0.42, hhp: 0.32, tom1: 0.8, tom2: 0.8, floor: 0.85, crash: 0.5, ride: 0.42, bell: 0.5, splash: 0.45, china: 0.45, tom3: 0.8, cowbell: 0.45, floor2: 0.85 };
   const drumCache = {};
   let drumBus = null, hhOpen = null;
   function drumBuffer(name, kit) {
