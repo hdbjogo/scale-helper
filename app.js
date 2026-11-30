@@ -282,6 +282,7 @@ function renderScales() {
     `<button class="nchip" data-act="note" data-v="${n.pc}"><i style="background:${fillFor(n)}"></i><b>${esc(nameOf(n))}</b><small>${T.degLabel(n.deg)}</small></button>`).join("");
   const nav = $("#sc-nav");
   nav.hidden = !isFret() || S.shapeMode === "all";
+  $("#sc-rot").hidden = !isFret();
   if (!nav.hidden) $("#sc-navlbl").textContent = `${S.shapeMode === "pos" ? "Posição" : "3/corda"} ${S.shapeIdx + 1} de ${sc.semis.length}`;
   drawScaleBoard();
 }
@@ -617,6 +618,7 @@ document.addEventListener("click", (e) => {
     case "chordLabel": set({ chordLabel: v }); break;
     case "names": set({ names: v }); break;
     case "orient": set({ orient: v }); break;
+    case "rotate": rotate(); break;
     case "chord": set({ chord: v, voicing: -1, inversion: 0 }); break;
     case "voicing": set({ voicing: +v }); setTimeout(strum, 30); break;
     case "inversion": set({ inversion: +v }); setTimeout(strum, 30); break;
@@ -653,8 +655,16 @@ document.addEventListener("toggle", (e) => { // seções abertas/fechadas ficam 
   if (d.open) closed.delete(id); else closed.add(id);
   if (closed.size !== S.closed.length) { S.closed = [...closed]; save(); }
 }, true);
+// gira o braço 90°: troca deitado ↔ em pé (a partir do que está na tela, mesmo no automático)
+function rotate() {
+  if (S.tab !== "scales" || !isFret()) return;
+  const el = $("#sc-board");
+  set({ orient: scGeo && scGeo.vertical ? "horizontal" : "vertical" });
+  el.classList.remove("turn"); void el.offsetWidth; el.classList.add("turn");
+}
 document.addEventListener("keydown", (e) => {
-  if (e.target.closest("input, select, textarea")) return;
+  if (e.target.closest && e.target.closest("input, select, textarea")) return;
+  if ((e.key === "r" || e.key === "R") && !e.ctrlKey && !e.metaKey && !e.altKey) rotate();
   if (S.tab === "scales" && S.shapeMode !== "all" && isFret() && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
     set({ shapeIdx: S.shapeIdx + (e.key === "ArrowRight" ? 1 : -1) });
   }

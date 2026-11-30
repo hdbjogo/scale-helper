@@ -63,6 +63,10 @@ svg text { font-family: inherit; }
 .brand img { width: 26px; height: 26px; border-radius: 7px; }
 .icon-btn { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; flex: none; }
 .icon-btn:hover { background: var(--chip); }
+.tools .rot { background: var(--chip); width: 40px; height: 38px; border-radius: 11px; }
+.tools .rot:hover { background: var(--chip-hover); }
+.board.turn svg { animation: turn .35s ease-out; transform-origin: center; }
+@keyframes turn { from { transform: rotate(-90deg) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 .icon-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
 .tabs { display: flex; gap: 4px; margin-left: auto; margin-right: auto; background: var(--chip); padding: 3px; border-radius: 12px; }
 .tab { display: flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 9px; font-weight: 600; color: var(--muted); }
@@ -129,7 +133,7 @@ select { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid 
 
 /* ---------- cabeçalho das telas ---------- */
 .vhead { display: flex; align-items: center; gap: 12px; padding: 12px 16px 6px; flex-wrap: wrap; }
-.ttl { min-width: 0; flex: 1; }
+.ttl { min-width: 0; flex: 1 1 210px; } /* sem espaço, os botões descem para a linha de baixo */
 .ttl h1 { margin: 0; font-size: 21px; line-height: 1.2; }
 .ttl h1 .key { color: var(--root); }
 .ttl .sub { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
@@ -317,6 +321,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
         <div class="vhead">
           <div class="ttl"><h1 id="sc-title"></h1><div class="sub" id="sc-sub"></div></div>
           <div class="tools">
+            <button class="icon-btn rot" id="sc-rot" data-act="rotate" aria-label="Girar o instrumento 90°" title="Girar o instrumento 90° (tecla R)"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
             <div class="nav" id="sc-nav"><button data-act="prev" aria-label="Desenho anterior">‹</button><span id="sc-navlbl"></span><button data-act="next" aria-label="Próximo desenho">›</button></div>
             <button class="play" id="sc-play" data-act="playScale" data-label="Tocar escala">▶ <span class="lbl-t">Tocar escala</span></button>
           </div>

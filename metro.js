@@ -78,7 +78,7 @@ window.Metro = (() => {
     root.querySelector("#mt-range").addEventListener("input", (e) => setBpm(+e.target.value));
     root.querySelector("#mt-acc").addEventListener("change", (e) => { st.accent = e.target.checked; save(); paint(); });
     document.addEventListener("keydown", (e) => {
-      if (e.code !== "Space" || !root.offsetParent || e.target.closest("input, select, textarea")) return;
+      if (e.code !== "Space" || !root.offsetParent || (e.target.closest && e.target.closest("input, select, textarea"))) return;
       e.preventDefault(); window.Sound.unlock(); toggle();
     });
     document.addEventListener("visibilitychange", () => { if (!document.hidden && running) requestWake(); });
