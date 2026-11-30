@@ -94,6 +94,7 @@ const DEF = {
   label: "note", names: "letters", colorDeg: false, orient: "auto", lefty: false, harm: true,
   pianoOct: 2, pianoOne: false, sideOpen: true, closed: [],
   chord: "M", voicing: -1, chordLabel: "finger", inversion: 0, sustain: 2.5,
+  fretsShown: {}, // por instrumento: até qual casa o braço mostra (sem valor = automático)
 };
 let S = load();
 function load() {
@@ -232,7 +233,9 @@ function renderSide() {
       $("#v-shape").textContent = S.pianoOne ? "Uma oitava" : "Todas";
     } else {
       const n = sc.semis.length;
-      h = seg("shapeMode", [["all", "Braço todo"], ["pos", "Posições"], ["nps", "3 por corda", n < 7]], S.shapeMode);
+      h = `<div class="lbl">Mostrar até a casa</div>` + seg("fretsShown", [["auto", "Auto"], ...FRET_CHOICES.map((f) => [f, f])], fretLimit() || "auto");
+      if (!fretLimit()) h += `<p class="hint">Auto: até a casa ${INSTR[S.inst].frets}, crescendo se um desenho precisar.</p>`;
+      h += `<div class="lbl">Desenho</div>` + seg("shapeMode", [["all", "Braço todo"], ["pos", "Posições"], ["nps", "3 por corda", n < 7]], S.shapeMode);
       if (S.shapeMode !== "all") {
         const list = shapeList(S.shapeMode, sc);
         h += `<div class="pos-grid">${list.map((x, i) => `<button class="chip" data-act="shape" data-v="${i}" aria-pressed="${S.shapeSel.includes(i)}">${i + 1}<small>casa ${x.start}${x.copy ? "/" + (x.start + 12) : ""}</small></button>`).join("")}</div>`;
@@ -288,9 +291,13 @@ function renderSide() {
 // ======================= escalas =======================
 // Desenhos da escala; quando um desenho também começa dentro do braço uma oitava acima
 // (ex.: casa 0 → 12, casa 3 → 15), ganha a cópia: aparece marcado nos dois lugares ("casa 0/12").
+// até qual casa o braço vai: escolha da pessoa (por instrumento) ou automático (null)
+const FRET_CHOICES = [12, 15, 17, 19, 21, 24];
+const fretLimit = () => (S.fretsShown && FRET_CHOICES.includes(S.fretsShown[S.inst]) ? S.fretsShown[S.inst] : null);
 function shapeList(mode, scale) {
+  const lim = fretLimit();
   return T.shapes(mode, T.linearTuning(tuningNotes()), S.rootPc, scale).map((sh) => ({
-    ...sh, copy: sh.minF + 12 <= INSTR[S.inst].frets ? sh.notes.map((q) => ({ s: q.s, f: q.f + 12 })) : null,
+    ...sh, copy: (lim ? sh.maxF + 12 <= lim : sh.minF + 12 <= INSTR[S.inst].frets) ? sh.notes.map((q) => ({ s: q.s, f: q.f + 12 })) : null,
   }));
 }
 let scGeo = null, scModel = null;
@@ -343,8 +350,8 @@ function drawScaleBoard() {
   const list = S.shapeMode === "all" ? [] : shapeList(S.shapeMode, m.scale);
   const shape = list.length > 0; // há posições marcadas: o que fica fora delas aparece esmaecido
   const inShape = shape && new Set(S.shapeSel.flatMap((i) => list[i].notes.concat(list[i].copy || []).map((q) => q.s + ":" + q.f)));
-  let F = INSTR[S.inst].frets; // o braço cresce se algum desenho (ou sua cópia na oitava) passar do fim
-  for (const sh of list) F = Math.max(F, sh.maxF, sh.copy ? sh.maxF + 12 : 0);
+  let F = fretLimit() || INSTR[S.inst].frets; // no automático, o braço cresce se algum desenho (ou sua cópia) passar do fim
+  if (!fretLimit()) for (const sh of list) F = Math.max(F, sh.maxF, sh.copy ? sh.maxF + 12 : 0);
   const marks = [];
   for (let s = 0; s < tun.length; s++) for (let f = 0; f <= F; f++) {
     const n = m.byPc.get(mod(tun[s] + f, 12));
@@ -762,6 +769,7 @@ document.addEventListener("click", (e) => {
     case "shapeOne": stopSeq(); set({ shapeSel: [S.shapeIdx] }); break;
     case "prev": case "next": stepShape(a === "next" ? 1 : -1); break;
     case "pianoOct": set({ pianoOct: +v }); break;
+    case "fretsShown": set({ fretsShown: { ...S.fretsShown, [S.inst]: v === "auto" ? null : +v } }); break;
     case "pianoOne": set({ pianoOne: v === "1" }); break;
     case "label": set({ label: v }); break;
     case "chordLabel": set({ chordLabel: v }); break;
