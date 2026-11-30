@@ -9,7 +9,7 @@ window.Tuner = (() => {
 
   let root, info = null, visible = false;
   let stream = null, src = null, an = null, buf = null, timer = null, raf = 0;
-  let hist = [], lastHeard = 0, needle = 0, needleTarget = 0, cur = null;
+  let hist = [], lastHeard = 0, needle = 0, needleTarget = 0, cur = null, noise = 0, work = null;
 
   const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
   const SOLF = ["Dó", "Dó♯", "Ré", "Ré♯", "Mi", "Fá", "Fá♯", "Sol", "Sol♯", "Lá", "Lá♯", "Si"];
@@ -98,11 +98,11 @@ window.Tuner = (() => {
       err.hidden = false; stream = null; return;
     }
     src = ctx.createMediaStreamSource(stream);
-    an = ctx.createAnalyser(); an.fftSize = 4096;
+    an = ctx.createAnalyser(); an.fftSize = 8192;
     src.connect(an);
-    buf = new Float32Array(an.fftSize);
-    hist = [];
-    timer = setInterval(tick, 60);
+    buf = new Float32Array(an.fftSize); work = new Float32Array(an.fftSize);
+    hist = []; noise = 0;
+    timer = setInterval(tick, 40);
     loop();
     const b = root.querySelector("#tn-go");
     b.classList.add("on"); b.textContent = "■ Desligar microfone";
@@ -119,18 +119,24 @@ window.Tuner = (() => {
     b.classList.remove("on"); b.textContent = "🎤 Ligar microfone";
   }
 
-  function detect(x, sr, fmin, fmax) {
-    const N = x.length;
+  // devolve { f, rms }: f = null quando não achou nota (silêncio ou ruído)
+  function detect(raw, sr, fmin, fmax, gate) {
+    const N = raw.length, x = work;
+    let mean = 0;
+    for (let i = 0; i < N; i++) mean += raw[i];
+    mean /= N;
     let rms = 0;
-    for (let i = 0; i < N; i++) rms += x[i] * x[i];
+    for (let i = 0; i < N; i++) { const v = raw[i] - mean; x[i] = v; rms += v * v; } // tira o "DC" do microfone
     rms = Math.sqrt(rms / N);
-    if (rms < 0.008) return null;
-    const W = N >> 1;
+    if (rms < gate) return { f: null, rms };
+    // 1ª passada (YIN) no trecho mais recente do som: acha o período rápido
+    const W = 2048;
     const tmax = Math.min(W - 2, Math.floor(sr / fmin)), tmin = Math.max(2, Math.floor(sr / fmax));
+    const off = Math.max(0, N - (W + tmax + 2));
     const d = new Float32Array(tmax + 2);
     for (let t = 1; t <= tmax + 1; t++) {
       let s = 0;
-      for (let i = 0; i < W; i++) { const q = x[i] - x[i + t]; s += q * q; }
+      for (let i = off, e = off + W; i < e; i++) { const q = x[i] - x[i + t]; s += q * q; }
       d[t] = s;
     }
     const c = new Float32Array(tmax + 2);
@@ -139,17 +145,26 @@ window.Tuner = (() => {
     for (let t = 1; t <= tmax + 1; t++) { run += d[t]; c[t] = run ? (d[t] * t) / run : 1; }
     let tau = -1;
     for (let t = tmin; t <= tmax; t++) {
-      if (c[t] < 0.12) { while (t + 1 <= tmax && c[t + 1] < c[t]) t++; tau = t; break; }
+      if (c[t] < 0.15) { while (t + 1 <= tmax && c[t + 1] < c[t]) t++; tau = t; break; }
     }
     if (tau < 0) {
       let best = tmin;
       for (let t = tmin; t <= tmax; t++) if (c[t] < c[best]) best = t;
-      if (c[best] > 0.25) return null;
+      if (c[best] > 0.35) return { f: null, rms };
       tau = best;
     }
-    const a = c[tau - 1], b = c[tau], e = c[tau + 1], den = a + e - 2 * b;
-    const shift = den ? (a - e) / (2 * den) : 0;
-    return sr / (tau + shift);
+    // 2ª passada: mede de novo só em volta desse período, usando o som todo guardado (bem mais longo),
+    // o que deixa os cents precisos também nas notas graves (baixo, violão 6ª corda)
+    const dd = (t) => { let s = 0; for (let i = 0, e = N - t; i < e; i++) { const q = x[i] - x[i + t]; s += q * q; } return s / (N - t); };
+    let b = dd(tau), a = dd(tau - 1), e = dd(tau + 1);
+    for (let k = 0; k < 4 && a < b && tau - 1 > tmin; k++) { tau--; e = b; b = a; a = dd(tau - 1); } // ajusta o período
+    for (let k = 0; k < 4 && e < b && tau + 1 < tmax; k++) { tau++; a = b; b = e; e = dd(tau + 1); } // para o fundo do vale
+    // notas graves têm o vale bem largo: mede a curva com pontos mais afastados (h) para o ruído não atrapalhar
+    const h = Math.max(1, Math.round(tau / 120));
+    if (h > 1) { a = dd(tau - h); e = dd(tau + h); }
+    const den = a + e - 2 * b;
+    const shift = den > 0 ? Math.max(-h, Math.min(h, (h * (a - e)) / (2 * den))) : 0;
+    return { f: sr / (tau + shift), rms };
   }
 
   function tick() {
@@ -157,19 +172,22 @@ window.Tuner = (() => {
     an.getFloatTimeDomainData(buf);
     const notes = info && info.notes;
     const fmin = notes ? Math.max(25, 440 * Math.pow(2, (Math.min(...notes) - 69) / 12) * 0.7) : 40;
-    const f = detect(buf, an.context.sampleRate, fmin, 1500);
+    // sensibilidade automática: escuta bem baixinho (microfone de celular, corda morrendo),
+    // mas fica acima do chiado do ambiente, que é medido enquanto não tem nota
+    const gate = Math.max(0.0012, Math.min(0.008, noise * 2.2));
+    const { f, rms } = detect(buf, an.context.sampleRate, fmin, 2000, gate);
     const now = performance.now();
     if (!f) {
-      if (now - lastHeard > 1500 && cur) { cur = null; paint(); }
+      noise = noise ? noise * 0.92 + rms * 0.08 : rms;
+      if (now - lastHeard > 2000 && cur) { cur = null; paint(); }
       return;
     }
     const mf = 69 + 12 * Math.log2(f / st.a4);
+    // nota nova (pulo de mais de meio tom): basta 2 leituras seguidas concordando para trocar
+    if (hist.length && Math.abs(mf - hist[hist.length - 1]) > 0.5) { hist = [mf]; return; }
     hist.push(mf);
-    if (hist.length > 5) hist.shift();
-    if (hist.length < 3) return;
+    if (hist.length > 3) hist.shift();
     const sorted = hist.slice().sort((p, q) => p - q), med = sorted[sorted.length >> 1];
-    // pulo grande (outra corda): recomeça a média
-    if (Math.abs(mf - med) > 0.7) { hist = [mf]; return; }
     lastHeard = now;
     cur = { midiF: med, f: st.a4 * Math.pow(2, (med - 69) / 12) };
     paint();

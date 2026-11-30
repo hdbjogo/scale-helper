@@ -886,7 +886,7 @@ document.addEventListener("touchend", (e) => {
 document.addEventListener("touchcancel", () => { swp = null; }, { passive: true });
 
 // ---------- tela cheia + tela sempre acesa ----------
-// Esconde barra de cima, abas e painel (fica só a escala ou o acorde). Onde o navegador deixa, também pede a tela
+// Esconde barra de cima, abas e painel (fica só a escala, o acorde ou a bateria). Onde o navegador deixa, também pede a tela
 // cheia de verdade (some a barra do navegador/sistema). Enquanto estiver assim, pede para a tela não apagar.
 let wake = null;
 const isFull = () => $("#app").classList.contains("full");
@@ -904,7 +904,8 @@ function setFull(on) {
   $("#app").classList.remove("drawer");
   document.querySelectorAll(".fullbtn").forEach((b) => {
     b.setAttribute("aria-label", on ? "Sair da tela cheia" : "Tela cheia");
-    b.title = on ? "Sair da tela cheia (tecla F ou Esc)" : "Tela cheia, com a tela sempre acesa (tecla F)";
+    const k = b.id === "dr-full" ? "" : "tecla F ou "; // na bateria o F toca o surdo
+    b.title = on ? `Sair da tela cheia (${k}Esc)` : `Tela cheia, com a tela sempre acesa (${k ? "tecla F" : "Esc sai"})`;
   });
   keepAwake(on);
   const d = document, fsEl = d.fullscreenElement || d.webkitFullscreenElement;
@@ -916,7 +917,7 @@ function setFull(on) {
     if (ex) try { const p = ex.call(d); if (p && p.catch) p.catch(() => {}); } catch (err) {}
   }
 }
-function toggleFull() { if (S.tab === "scales" || S.tab === "chords" || isFull()) setFull(!isFull()); }
+function toggleFull() { if (["scales", "chords", "drums"].includes(S.tab) || isFull()) setFull(!isFull()); }
 // saiu da tela cheia pelo sistema (Esc, gesto de voltar): sai do modo também
 for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => {
   if (!(document.fullscreenElement || document.webkitFullscreenElement)) setFull(false);
@@ -927,7 +928,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && is
 document.addEventListener("keydown", (e) => {
   if (e.target.closest && e.target.closest("input, select, textarea")) return;
   if ((e.key === "r" || e.key === "R") && !e.ctrlKey && !e.metaKey && !e.altKey) rotate();
-  if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFull();
+  if ((e.key === "f" || e.key === "F") && S.tab !== "drums" && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFull(); // na bateria F é o surdo
   if (e.key === "Escape" && isFull()) setFull(false);
   if (S.tab === "scales" && S.shapeMode !== "all" && isFret() && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
     stepShape(e.key === "ArrowRight" ? 1 : -1);

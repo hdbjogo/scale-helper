@@ -152,8 +152,11 @@ window.Drums = (() => {
   function mount(el) {
     root = el;
     root.innerHTML = `
-      <div class="seg dr-views" id="dr-view">
-        <button data-v="kit">Kit</button><button data-v="grooves">Levadas</button><button data-v="rudiments">Rudimentos</button>
+      <div class="dr-top">
+        <div class="seg dr-views" id="dr-view">
+          <button data-v="kit">Kit</button><button data-v="grooves">Levadas</button><button data-v="rudiments">Rudimentos</button>
+        </div>
+        <button class="icon-btn rot fullbtn" id="dr-full" data-act="full" aria-label="Tela cheia" title="Tela cheia, com a tela sempre acesa (Esc sai)"><svg class="i-in" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="i-out" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
       </div>
       <div class="dr-pane" data-pane="kit">
         <div class="card dr-kit"><svg class="dk"></svg>
@@ -201,7 +204,7 @@ window.Drums = (() => {
     });
     root.addEventListener("click", (e) => {
       const b = e.target.closest("button");
-      if (!b) return;
+      if (!b || b.dataset.act) return; // tela cheia: quem cuida é o app.js
       window.Sound.unlock();
       if (b.closest("#dr-view")) { st.view = b.dataset.v; save(); paint(); }
       else if (b.id === "dr-rot") {

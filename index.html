@@ -322,6 +322,11 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .dr-pane .card { max-width: 720px; }
 .dr-center { text-align: center; }
 .dr-kit { padding: 8px; position: relative; }
+.dr-top { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 560px; flex: none; }
+.dr-top .dr-views { flex: 1; min-width: 0; }
+.dr-top .fullbtn { background: var(--chip); width: 40px; border-radius: 11px; }
+.app.full .drums { padding-top: calc(env(safe-area-inset-top) + 12px); }
+.app.full .dk { max-height: calc(100dvh - 150px); }
 .dr-rot { position: absolute; top: 8px; right: 8px; background: var(--chip); border-radius: 11px; }
 .dr-rot:hover { background: var(--chip-hover); }
 .dk.turn { animation: turn .35s ease-out; }
