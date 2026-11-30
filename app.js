@@ -516,11 +516,18 @@ function searchVoicings(rootPc, id) {
   if (!searchVo.has(key)) searchVo.set(key, T.chordVoicings(tuningNotes(), rootPc, T.CHORDS[id], { rootBass: inst.rootBass, frets: inst.frets, max: 6 }).list);
   return searchVo.get(key);
 }
+// a busca fica numa coluna à direita do diagrama; só é remontada quando o texto ou o instrumento muda
+// (tocar num resultado só troca a marcação, sem perder a rolagem)
+let searchKey = "";
 function renderSearch() {
   const on = chQuery.trim() !== "", box = $("#ch-results");
-  box.hidden = !on; $("#ch-notes").hidden = on; $("#ch-area").hidden = on;
-  $("#ch-q-clear").hidden = !on;
-  if (!on) return;
+  box.hidden = !on; $("#ch-q-clear").hidden = !on;
+  $("#ch-area").classList.toggle("searching", on);
+  if (on) $("#ch-voicings").hidden = true; // as formas já aparecem na busca
+  if (!on) { searchKey = ""; $("#ch-voicings").hidden = isOcarina(); return; }
+  const key = [chQuery, S.inst, S.tuning[S.inst], S.names, S.lefty, S.colorDeg].join("|");
+  if (key === searchKey) { markSearch(); return; }
+  searchKey = key;
   const r = T.searchChords(chQuery), job = ++searchJob;
   if (!r.root) { box.innerHTML = `<p class="empty">Comece pela nota: A, Lá, C#, Sib, Ré…</p>`; return; }
   const hasExact = r.results[0].match === "exact";
@@ -535,10 +542,22 @@ function renderSearch() {
       h += searchSection(r.root, x);
     }
     box.insertAdjacentHTML("beforeend", h);
+    markSearch();
     i += 4;
     if (i < r.results.length) setTimeout(step, 0);
   };
+  box.scrollTop = 0;
   step();
+}
+// marca na busca a forma que está no diagrama
+function markSearch() {
+  let cur = "";
+  if (isFret()) { const vo = voicings(); const v = vo.list[curVoicing(vo)]; cur = v ? v.frets.join(",") : ""; }
+  document.querySelectorAll("#ch-results .vthumb").forEach((b) => {
+    const same = +b.dataset.pc === S.rootPc && b.dataset.id === S.chord;
+    const on = same && (isFret() ? b.dataset.f === cur : isPiano() ? +b.dataset.i === Math.min(S.inversion, T.CHORDS[S.chord].semis.length - 1) : true);
+    b.setAttribute("aria-pressed", String(on));
+  });
 }
 function searchSection(root, x) {
   const chord = T.CHORDS[x.id], notes = T.spellScale(root, chord), rootPc = notes[0].pc;
@@ -550,7 +569,7 @@ function searchSection(root, x) {
     const tun = tuningNotes(), list = searchVoicings(rootPc, x.id);
     row = list.length ? `<div class="cr-row">${list.map((v, i) => {
       const d = R.diagram({ W: 84, H: 96, tuning: tun, v, lefty: S.lefty, mini: true, dot: (s) => { const n = byPc.get(mod(tun[s] + v.frets[s], 12)); return { fill: fillFor(n), root: n.i === 0 }; } });
-      return `<button class="vthumb" data-act="crPlay" data-pc="${rootPc}" data-id="${x.id}" data-i="${i}">${d.svg}<span>${v.maxF <= 4 ? "aberto" : "casa " + v.minF}</span></button>`;
+      return `<button class="vthumb" data-act="crPlay" data-pc="${rootPc}" data-l="${root.letter}" data-a="${root.acc}" data-id="${x.id}" data-i="${i}" data-f="${v.frets.join(",")}">${d.svg}<span>${v.maxF <= 4 ? "aberto" : "casa " + v.minF}</span></button>`;
     }).join("")}</div>` : `<p class="hint">Sem forma confortável neste instrumento.</p>`;
   } else if (isPiano()) {
     const k = notes.length;
@@ -558,10 +577,10 @@ function searchSection(root, x) {
       const tones = searchPianoTones(rootPc, chord, inv);
       const st = Math.floor(tones[0] / 12) * 12, en = Math.max(st + 24, Math.ceil((tones[tones.length - 1] + 1) / 12) * 12);
       const marks = tones.map((m) => [m, { fill: fillFor(byPc.get(mod(m, 12))), text: "", key: "k" + m }]);
-      return `<button class="vthumb" data-act="crPlay" data-pc="${rootPc}" data-id="${x.id}" data-i="${inv}">${R.piano({ W: 150, H: 106, start: st, end: en, marks, minW: 6 }).svg}<span>${t}</span></button>`;
+      return `<button class="vthumb" data-act="crPlay" data-pc="${rootPc}" data-l="${root.letter}" data-a="${root.acc}" data-id="${x.id}" data-i="${inv}">${R.piano({ W: 150, H: 106, start: st, end: en, marks, minW: 6 }).svg}<span>${t}</span></button>`;
     }).join("")}</div>`;
   } else {
-    row = `<div class="cr-row"><button class="vthumb inv" data-act="crPlay" data-pc="${rootPc}" data-id="${x.id}" data-i="0">▶ Arpejo: ${notes.map((n) => esc(nameOf(n))).join(" ")}</button></div>`;
+    row = `<div class="cr-row"><button class="vthumb inv" data-act="crPlay" data-pc="${rootPc}" data-l="${root.letter}" data-a="${root.acc}" data-id="${x.id}" data-i="0">▶ Arpejo: ${notes.map((n) => esc(nameOf(n))).join(" ")}</button></div>`;
   }
   return `<section class="cr ${x.match}"><div class="cr-head">
     <button class="cr-title" data-act="crOpen" data-l="${root.letter}" data-a="${root.acc}" data-id="${x.id}"><b>${esc(cifra)}</b><span>${esc(pt)}</span></button>
@@ -574,19 +593,6 @@ function searchPianoTones(rootPc, chord, inv) {
   const t = chord.up.map((u) => base + u).sort((a, b) => a - b);
   for (let i = 0; i < inv; i++) t[i] += 12;
   return t.sort((a, b) => a - b);
-}
-function playSearch(b) {
-  const pc = +b.dataset.pc, id = b.dataset.id, i = +b.dataset.i, kind = soundKind();
-  stopSeq();
-  if (isFret()) {
-    const v = searchVoicings(pc, id)[i], tun = tuningNotes();
-    if (v) v.frets.forEach((f, s) => { if (f >= 0) Snd.play(kind, tun[s] + f, "s" + s, s * 0.035); });
-  } else if (isPiano()) searchPianoTones(pc, T.CHORDS[id], i).forEach((m, j) => Snd.play(kind, m, "k" + m, j * 0.012));
-  else {
-    const r0 = OC_LO + mod(pc - OC_LO, 12);
-    T.CHORDS[id].up.slice().sort((a, c) => a - c).map((u) => r0 + u).filter((k) => k <= OC_HI).forEach((m, j) => Snd.play(kind, m, "oc", j * 0.22));
-  }
-  b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit");
 }
 let qT = null;
 $("#ch-q").addEventListener("input", (e) => { chQuery = e.target.value; clearTimeout(qT); qT = setTimeout(renderSearch, 120); });
@@ -759,11 +765,16 @@ document.addEventListener("click", (e) => {
     case "pianoOne": set({ pianoOne: v === "1" }); break;
     case "label": set({ label: v }); break;
     case "chordLabel": set({ chordLabel: v }); break;
-    case "crPlay": Snd.unlock(); playSearch(b); break;
-    case "crOpen": { // abre o acorde da busca na tela normal (mantém a grafia digitada: ♯ ou ♭)
-      const L = +b.dataset.l, A = +b.dataset.a;
-      $("#ch-q").value = chQuery = "";
-      set({ rootPc: mod(T.NAT[L] + A, 12), chord: b.dataset.id, voicing: -1, inversion: 0, spell: A > 0 ? "sharp" : A < 0 ? "flat" : S.spell });
+    case "crPlay": case "crOpen": { // leva o acorde (e a forma) da busca para o diagrama e toca; a busca continua aberta
+      const L = +b.dataset.l, A = +b.dataset.a, id = b.dataset.id;
+      const patch = { rootPc: mod(T.NAT[L] + A, 12), chord: id, voicing: -1, inversion: 0, spell: A > 0 ? "sharp" : A < 0 ? "flat" : S.spell };
+      if (a === "crPlay" && isPiano()) patch.inversion = +b.dataset.i;
+      set(patch);
+      if (a === "crPlay" && isFret()) { // acha a mesma forma na lista do diagrama
+        const vo = voicings(), j = vo.list.findIndex((v) => v.frets.join(",") === b.dataset.f);
+        if (j >= 0) set({ voicing: j });
+      }
+      Snd.unlock(); strum();
       break;
     }
     case "names": set({ names: v }); break;
@@ -829,10 +840,12 @@ document.addEventListener("keydown", (e) => {
 bindTouch($("#sc-board"), () => scGeo, () => scModel);
 bindTouch($("#ch-diagram"), () => chGeo, () => chModel);
 let rzT = null;
-new ResizeObserver(() => {
+const ro = new ResizeObserver(() => {
   cancelAnimationFrame(rzT);
   rzT = requestAnimationFrame(() => { if (S.tab === "scales") drawScaleBoard(); else if (S.tab === "chords") drawChordDiagram(); });
-}).observe($("main"));
+});
+// observa também os próprios quadros: eles mudam de tamanho quando a coluna da busca abre/fecha
+for (const el of [$("main"), $("#sc-board"), $("#ch-diagram")]) ro.observe(el);
 document.addEventListener("visibilitychange", () => { if (document.hidden) { stopSeq(); Snd.stopAll(); } });
 
 window.Tuner.mount($("#tuner"));

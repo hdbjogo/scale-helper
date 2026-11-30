@@ -147,7 +147,7 @@ window.Render = (() => {
     const maxF = fretted.length ? Math.max(...fretted) : 0, minF = fretted.length ? Math.min(...fretted) : 1;
     const base = maxF <= 4 ? 1 : minF;
     const rows = Math.max(4, maxF - base + 1);
-    const topZ = mini ? 14 : 34, botZ = mini ? 4 : 50, leftZ = mini ? 14 : 36, rightZ = mini ? 6 : 18;
+    const topZ = mini ? 14 : 34, botZ = mini ? 4 : 50, leftZ = mini ? 14 : 64, rightZ = mini ? 6 : 26;
     const gw = W - leftZ - rightZ, gh = H - topZ - botZ;
     const sx = Math.min(gw / (n - 1 + 0.9), gh / rows / 1.25, mini ? 22 : 64), fy = sx * 1.25; // +0.9: espaço p/ a bolinha das pontas
     const gridW = sx * (n - 1), gridH = fy * rows;
@@ -156,9 +156,9 @@ window.Render = (() => {
     const out = [];
     for (let k = 0; k <= rows; k++) out.push(`<line class="dfret" x1="${f1(x0)}" y1="${f1(y0 + fy * k)}" x2="${f1(x0 + gridW)}" y2="${f1(y0 + fy * k)}"/>`);
     for (let s = 0; s < n; s++) out.push(`<line class="dstring" x1="${f1(X(s))}" y1="${f1(y0)}" x2="${f1(X(s))}" y2="${f1(y0 + gridH)}"/>`);
+    const r = Math.min(sx * 0.42, fy * 0.36); // raio das bolinhas (o número da casa fica à esquerda delas)
     if (base === 1) out.push(`<rect class="dnut" x="${f1(x0 - 1)}" y="${f1(y0 - (mini ? 3 : 6))}" width="${f1(gridW + 2)}" height="${mini ? 3 : 6}" rx="1"/>`);
-    else out.push(`<text class="dbase" x="${f1(x0 - (mini ? 4 : 10))}" y="${f1(y0 + fy / 2)}" dy=".35em" font-size="${mini ? 9 : 15}">${base}${mini ? "" : "ª"}</text>`);
-    const r = Math.min(sx * 0.42, fy * 0.36);
+    else out.push(`<text class="dbase" x="${f1(x0 - (mini ? 4 : r + 6))}" y="${f1(y0 + fy / 2)}" dy=".35em" font-size="${mini ? 9 : 15}">${base}${mini ? "" : "ª"}</text>`);
     const mk = mini ? 4 : Math.min(9, sx * 0.22);
     for (let s = 0; s < n; s++) {
       const x = X(s), y = y0 - (mini ? 8 : 18), f = v.frets[s];
