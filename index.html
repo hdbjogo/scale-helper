@@ -220,6 +220,34 @@ select { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid 
 .vthumb.inv { padding: 10px 6px; font-weight: 600; color: var(--ink); font-size: 13px; text-align: center; }
 .empty { margin: auto; color: var(--muted); text-align: center; padding: 20px; }
 
+/* ---------- busca de acordes ---------- */
+.ch-labelseg .seg button { padding: 6px 10px; }
+.ch-searchrow { display: flex; justify-content: flex-end; padding: 0 16px 6px; flex: none; }
+.search { display: flex; align-items: center; gap: 8px; width: min(380px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 6px 0 11px; box-shadow: var(--shadow); }
+.search:focus-within { border-color: var(--accent); }
+.search svg { width: 18px; height: 18px; stroke: var(--muted); fill: none; stroke-width: 2; stroke-linecap: round; flex: none; }
+.search input { flex: 1; min-width: 0; border: 0; background: none; padding: 10px 0; font-size: 16px; outline: none; -webkit-user-select: text; user-select: text; }
+.search input::-webkit-search-cancel-button { display: none; }
+.search button { width: 30px; height: 30px; border-radius: 8px; font-size: 20px; color: var(--muted); flex: none; }
+.search button:hover { background: var(--chip); }
+.ch-results { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px calc(env(safe-area-inset-bottom) + 16px); display: flex; flex-direction: column; gap: 12px; }
+.ch-results > .hint { margin: 2px 0 0; }
+.cr { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); padding: 12px; border: 2px solid transparent; }
+.cr.exact { border-color: var(--accent); }
+.cr-head { display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.cr-title { display: flex; align-items: baseline; gap: 8px; text-align: left; }
+.cr-title b { font-size: 22px; color: var(--root); }
+.cr-title span { font-size: 16px; font-weight: 650; }
+.cr-title:hover span { text-decoration: underline; }
+.cr-head small { color: var(--muted); font-size: 13px; }
+.cr-tag { font-size: 11.5px; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: 99px; padding: 2px 8px; }
+.cr-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.cr-row .vthumb { width: auto; }
+.cr-row.keys { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.cr-row .vthumb.hit { animation: thumbhit .3s ease-out; }
+@keyframes thumbhit { 30% { transform: scale(.95); border-color: var(--accent); } }
+.cr-sep { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 6px 2px -4px; }
+
 /* ---------- afinador ---------- */
 .tuner, .metro { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 18px 16px calc(env(safe-area-inset-bottom) + 24px); }
 .card { width: 100%; max-width: 560px; background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: 16px; }
@@ -341,6 +369,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
   .play .lbl-t { display: none; }
   .nav span { min-width: 70px; }
   .chord-area { flex-direction: column; }
+  .ch-searchrow { padding: 0 12px 6px; }
+  .search { width: 100%; }
+  .ch-results { padding: 0 12px 12px; }
   .voicings { width: auto; display: flex; overflow-x: auto; overflow-y: hidden; flex: none; padding-bottom: 4px; }
   .vthumb { flex: none; width: 74px; }
   .mt-bpm .val { font-size: 60px; min-width: 120px; }
@@ -397,15 +428,22 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
         <div class="vhead">
           <div class="ttl"><h1 id="ch-title"></h1><div class="sub" id="ch-sub"></div></div>
           <div class="tools">
+            <div id="ch-labelseg" class="ch-labelseg"></div>
             <button class="btn" id="ch-arp" data-act="arp" data-label="Arpejo">Arpejo</button>
             <button class="play" id="ch-strum" data-act="strum">▶ <span class="lbl-t">Tocar acorde</span></button>
           </div>
         </div>
+        <div class="ch-searchrow">
+          <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+            <input id="ch-q" type="search" placeholder="Buscar acorde: A, Am7, Lá menor, C#7(9)…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Buscar acorde">
+            <button type="button" id="ch-q-clear" aria-label="Limpar busca" hidden>×</button></label>
+        </div>
         <div class="notes" id="ch-notes"></div>
-        <div class="chord-area">
+        <div class="chord-area" id="ch-area">
           <div class="diagram" id="ch-diagram"></div>
           <div class="voicings" id="ch-voicings"></div>
         </div>
+        <div class="ch-results" id="ch-results" hidden></div>
       </section>
 
       <section class="view" data-view="tuner"><div class="tuner" id="tuner"></div></section>

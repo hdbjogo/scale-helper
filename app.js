@@ -416,6 +416,8 @@ function pianoChord(m) {
 
 function renderChords() {
   const m = (chModel = chordModel());
+  // troca rápida do que vai dentro da bolinha (dedo usado ↔ nota ↔ grau)
+  $("#ch-labelseg").innerHTML = seg("chordLabel", [["finger", "Dedo"], ["note", "Nota"], ["degree", "Grau"]], S.chordLabel);
   const name = nameOf(m.notes[0]) + m.chord.sym;
   $("#ch-title").innerHTML = `<span class="key">${esc(name)}</span> <small style="font-weight:500;color:var(--muted);font-size:15px">${esc(m.chord.name)}</small>`;
   $("#ch-sub").textContent = m.chord.degrees.map(T.degLabel).join("  ");
@@ -503,6 +505,93 @@ function strum() {
     setTimeout(() => flash($("#ch-diagram"), chGeo, q), delay * 1000);
   });
 }
+
+// ======================= busca de acordes =======================
+// Digitando "A", "Am7", "Lá menor"…: o tipo mais exato primeiro, depois as variações da mesma nota
+// por ordem de quão comuns são, cada uma com até 6 jeitos de fazer.
+let chQuery = "", searchJob = 0;
+const searchVo = new Map();
+function searchVoicings(rootPc, id) {
+  const inst = INSTR[S.inst], key = [S.inst, S.tuning[S.inst], rootPc, id].join("|");
+  if (!searchVo.has(key)) searchVo.set(key, T.chordVoicings(tuningNotes(), rootPc, T.CHORDS[id], { rootBass: inst.rootBass, frets: inst.frets, max: 6 }).list);
+  return searchVo.get(key);
+}
+function renderSearch() {
+  const on = chQuery.trim() !== "", box = $("#ch-results");
+  box.hidden = !on; $("#ch-notes").hidden = on; $("#ch-area").hidden = on;
+  $("#ch-q-clear").hidden = !on;
+  if (!on) return;
+  const r = T.searchChords(chQuery), job = ++searchJob;
+  if (!r.root) { box.innerHTML = `<p class="empty">Comece pela nota: A, Lá, C#, Sib, Ré…</p>`; return; }
+  const hasExact = r.results[0].match === "exact";
+  box.innerHTML = `<p class="hint">Toque num desenho para ouvir; toque no nome para abrir o acorde.${!hasExact && r.suffix ? ` Não achei o tipo "${esc(chQuery.trim())}" exato; mostrando os parecidos.` : ""}</p>`;
+  let i = 0;
+  const step = () => { // monta aos poucos para a digitação não travar
+    if (job !== searchJob) return;
+    let h = "";
+    for (const x of r.results.slice(i, i + 4)) {
+      const prev = r.results[r.results.indexOf(x) - 1];
+      if (x.match === "other" && prev && prev.match !== "other") h += `<div class="cr-sep">Outras variações</div>`;
+      h += searchSection(r.root, x);
+    }
+    box.insertAdjacentHTML("beforeend", h);
+    i += 4;
+    if (i < r.results.length) setTimeout(step, 0);
+  };
+  step();
+}
+function searchSection(root, x) {
+  const chord = T.CHORDS[x.id], notes = T.spellScale(root, chord), rootPc = notes[0].pc;
+  const byPc = new Map(notes.map((n) => [n.pc, n]));
+  const cifra = T.noteName(notes[0], false) + chord.sym;
+  const pt = T.SOLFA[root.letter] + T.accStr(root.acc) + " " + chord.name.toLowerCase();
+  let row;
+  if (isFret()) {
+    const tun = tuningNotes(), list = searchVoicings(rootPc, x.id);
+    row = list.length ? `<div class="cr-row">${list.map((v, i) => {
+      const d = R.diagram({ W: 84, H: 96, tuning: tun, v, lefty: S.lefty, mini: true, dot: (s) => { const n = byPc.get(mod(tun[s] + v.frets[s], 12)); return { fill: fillFor(n), root: n.i === 0 }; } });
+      return `<button class="vthumb" data-act="crPlay" data-pc="${rootPc}" data-id="${x.id}" data-i="${i}">${d.svg}<span>${v.maxF <= 4 ? "aberto" : "casa " + v.minF}</span></button>`;
+    }).join("")}</div>` : `<p class="hint">Sem forma confortável neste instrumento.</p>`;
+  } else if (isPiano()) {
+    const k = notes.length;
+    row = `<div class="cr-row keys">${["Fundamental", "1ª inversão", "2ª inversão", "3ª inversão", "4ª inversão"].slice(0, k).map((t, inv) => {
+      const tones = searchPianoTones(rootPc, chord, inv);
+      const st = Math.floor(tones[0] / 12) * 12, en = Math.max(st + 24, Math.ceil((tones[tones.length - 1] + 1) / 12) * 12);
+      const marks = tones.map((m) => [m, { fill: fillFor(byPc.get(mod(m, 12))), text: "", key: "k" + m }]);
+      return `<button class="vthumb" data-act="crPlay" data-pc="${rootPc}" data-id="${x.id}" data-i="${inv}">${R.piano({ W: 150, H: 106, start: st, end: en, marks, minW: 6 }).svg}<span>${t}</span></button>`;
+    }).join("")}</div>`;
+  } else {
+    row = `<div class="cr-row"><button class="vthumb inv" data-act="crPlay" data-pc="${rootPc}" data-id="${x.id}" data-i="0">▶ Arpejo: ${notes.map((n) => esc(nameOf(n))).join(" ")}</button></div>`;
+  }
+  return `<section class="cr ${x.match}"><div class="cr-head">
+    <button class="cr-title" data-act="crOpen" data-l="${root.letter}" data-a="${root.acc}" data-id="${x.id}"><b>${esc(cifra)}</b><span>${esc(pt)}</span></button>
+    ${x.match === "exact" ? `<span class="cr-tag">o que você digitou</span>` : ""}
+    <small>${notes.map((n) => esc(nameOf(n))).join(" ")} · ${chord.degrees.map(T.degLabel).join(" ")}</small></div>${row}</section>`;
+}
+function searchPianoTones(rootPc, chord, inv) {
+  let base = 60 + rootPc;
+  if (base > 66) base -= 12;
+  const t = chord.up.map((u) => base + u).sort((a, b) => a - b);
+  for (let i = 0; i < inv; i++) t[i] += 12;
+  return t.sort((a, b) => a - b);
+}
+function playSearch(b) {
+  const pc = +b.dataset.pc, id = b.dataset.id, i = +b.dataset.i, kind = soundKind();
+  stopSeq();
+  if (isFret()) {
+    const v = searchVoicings(pc, id)[i], tun = tuningNotes();
+    if (v) v.frets.forEach((f, s) => { if (f >= 0) Snd.play(kind, tun[s] + f, "s" + s, s * 0.035); });
+  } else if (isPiano()) searchPianoTones(pc, T.CHORDS[id], i).forEach((m, j) => Snd.play(kind, m, "k" + m, j * 0.012));
+  else {
+    const r0 = OC_LO + mod(pc - OC_LO, 12);
+    T.CHORDS[id].up.slice().sort((a, c) => a - c).map((u) => r0 + u).filter((k) => k <= OC_HI).forEach((m, j) => Snd.play(kind, m, "oc", j * 0.22));
+  }
+  b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit");
+}
+let qT = null;
+$("#ch-q").addEventListener("input", (e) => { chQuery = e.target.value; clearTimeout(qT); qT = setTimeout(renderSearch, 120); });
+$("#ch-q").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = chQuery = ""; renderSearch(); } });
+$("#ch-q-clear").addEventListener("click", () => { $("#ch-q").value = chQuery = ""; renderSearch(); $("#ch-q").focus(); });
 
 // ======================= tocar / animar =======================
 // harmônicas naturais: traste → em quantas partes a corda vibra (a nota sobe 12·log2(n) semitons)
@@ -625,7 +714,7 @@ function render() {
   $("#app").classList.toggle("side-closed", !S.sideOpen);
   renderSide();
   if (S.tab === "scales") renderScales();
-  else if (S.tab === "chords") renderChords();
+  else if (S.tab === "chords") { renderChords(); renderSearch(); }
   if (S.tab === "tuner") window.Tuner.show(tunerInfo()); else window.Tuner.hide();
   if (S.tab === "metro") window.Metro.show();
   if (S.tab === "drums") window.Drums.show(); else window.Drums.hide();
@@ -670,6 +759,13 @@ document.addEventListener("click", (e) => {
     case "pianoOne": set({ pianoOne: v === "1" }); break;
     case "label": set({ label: v }); break;
     case "chordLabel": set({ chordLabel: v }); break;
+    case "crPlay": Snd.unlock(); playSearch(b); break;
+    case "crOpen": { // abre o acorde da busca na tela normal (mantém a grafia digitada: ♯ ou ♭)
+      const L = +b.dataset.l, A = +b.dataset.a;
+      $("#ch-q").value = chQuery = "";
+      set({ rootPc: mod(T.NAT[L] + A, 12), chord: b.dataset.id, voicing: -1, inversion: 0, spell: A > 0 ? "sharp" : A < 0 ? "flat" : S.spell });
+      break;
+    }
     case "names": set({ names: v }); break;
     case "orient": set({ orient: v }); break;
     case "rotate": rotate(); break;

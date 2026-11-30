@@ -224,6 +224,67 @@ for (const g of CHORD_GROUPS) for (const c of g.list) {
   CHORDS[c.id] = c;
 }
 
+// ---- busca de acordes pelo nome digitado ----
+// Ordem de "quão comum" é cada tipo (para a lista de variações) e os jeitos de escrever cada um
+// (já normalizados: sem espaços/parênteses, ♯→#, ♭→b, palavras sem acento e minúsculas).
+// Convenção brasileira: "A9" e "A2" = A(add9); "A7(9)" = com sétima e nona; "Am9" = Am(add9).
+const CHORD_ORDER = ["M", "m", "7", "m7", "maj7", "sus4", "sus2", "6", "m6", "add9", "9", "dim", "m7b5", "dim7",
+  "aug", "7sus4", "madd9", "m9", "maj9", "5", "69", "mMaj7", "7b9", "7s9", "13", "7s5"];
+const CHORD_ALIASES = {
+  M: ["", "M", "maior", "maj"], m: ["m", "min", "menor", "-"], dim: ["°", "o", "dim", "diminuto"],
+  aug: ["+", "aug", "aum", "aumentado", "#5", "+5"], sus2: ["sus2"], sus4: ["sus4", "sus", "4"], 5: ["5", "power"],
+  7: ["7", "comsetima", "setima", "dom7"], maj7: ["7M", "maj7", "M7", "7+", "Δ", "Δ7", "7maior", "maior7", "comsetimamaior"],
+  m7: ["m7", "min7", "-7", "menor7", "menorcomsetima"], mMaj7: ["m7M", "mM7", "mmaj7", "-7M", "m7maior"],
+  m7b5: ["m7b5", "ø", "ø7", "-7b5", "meiodiminuto"], dim7: ["°7", "o7", "dim7", "diminutocomsetima"],
+  "7sus4": ["7sus4", "7sus", "sus7", "74"], 6: ["6", "comsexta", "sexta"], m6: ["m6", "-6", "menorcomsexta"],
+  "7s5": ["7#5", "7+5", "7aug", "+7", "aug7"], add9: ["add9", "9", "2", "add2"], madd9: ["madd9", "m9", "m2", "madd2"],
+  9: ["79", "7/9", "9dom"], m9: ["m79", "m7/9", "min9"], maj9: ["7M9", "maj9", "M9", "7M/9"], 69: ["69", "6/9"],
+  "7b9": ["7b9", "7-9"], "7s9": ["7#9", "7+9"], 13: ["713", "13", "7/13"],
+};
+const stripAcc = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "");
+const normSuffix = (s) => {
+  s = s.replace(/♯/g, "#").replace(/♭/g, "b").replace(/º/g, "°").replace(/[()\s]/g, "");
+  s = s.replace(/\/[A-Ga-g][#b]?$/, ""); // baixo invertido (C/E): ignora o baixo
+  return stripAcc(s).replace(/[A-Za-z]{2,}/g, (w) => w.toLowerCase());
+};
+const SOLFA_ROOT = [["do", 0], ["re", 1], ["mi", 2], ["fa", 3], ["sol", 4], ["la", 5], ["si", 6]];
+// "Am7", "C#m7(b5)", "Lá menor", "sol 7" → { root: {letter, acc}, suffix: "m7b5" } (root null se não achar a nota)
+function parseChordQuery(text) {
+  let t = (text || "").trim().replace(/♯/g, "#").replace(/♭/g, "b");
+  if (!t) return { root: null, suffix: "" };
+  let letter = -1, len = 0;
+  const low = stripAcc(t).toLowerCase();
+  for (const [w, L] of SOLFA_ROOT) if (low.startsWith(w)) { letter = L; len = w.length; break; }
+  if (letter < 0 && /^[A-Ga-g]/.test(t)) { letter = LETTERS.indexOf(t[0].toUpperCase()); len = 1; }
+  if (letter < 0) return { root: null, suffix: "" };
+  let rest = t.slice(len), acc = 0;
+  const am = /^\s*(sustenido|bemol|##|#|bb|b)/i.exec(rest);
+  if (am) {
+    const a = am[1].toLowerCase();
+    acc = a === "##" ? 2 : a === "#" || a === "sustenido" ? 1 : a === "bb" ? -2 : -1;
+    rest = rest.slice(am[0].length);
+  }
+  return { root: { letter, acc }, suffix: normSuffix(rest) };
+}
+// lista de tipos para a busca: o exato primeiro, depois os que começam com o que foi digitado,
+// depois o resto, cada grupo pela ordem de quão comum é
+function searchChords(text) {
+  const { root, suffix } = parseChordQuery(text);
+  if (!root) return { root: null, results: [] };
+  const rank = (id) => CHORD_ORDER.indexOf(id);
+  const exact = [], prefix = [], other = [];
+  for (const id of CHORD_ORDER) {
+    const al = CHORD_ALIASES[id];
+    if (al.includes(suffix)) exact.push(id);
+    // começo de palavra (maior, menor…) só conta a partir de 2 letras: "m" é menor, não o começo de "maior"
+    else if (suffix && al.some((a) => a.startsWith(suffix) && (suffix.length >= 2 || !/^[a-z]{3,}/.test(a)))) prefix.push(id);
+    else other.push(id);
+  }
+  const by = (a, b) => rank(a) - rank(b);
+  return { root, suffix, results: [...exact.sort(by).map((id) => ({ id, match: "exact" })),
+    ...prefix.sort(by).map((id) => ({ id, match: "prefix" })), ...other.sort(by).map((id) => ({ id, match: "other" }))] };
+}
+
 // dedos: primeiro tenta um dedo por nota (ordem casa→corda, cada dedo na sua casa ou depois);
 // se faltar dedo, pestana com o indicador na menor casa
 function fingering(frets) {
@@ -340,7 +401,7 @@ function ocarinaFingering(midi) {
 }
 
 const Theory = { LETTERS, SOLFA, NAT, FAMILIES, SCALES, CHORD_GROUPS, CHORDS, mod, parseDegree, degLabel, degNum, accStr,
-  spellScale, chooseRoot, noteName, pcName, linearTuning, positionShape, npsShape, shapes, fingering, chordVoicings, OC_HOLES, OC_RANGE, ocarinaFingering };
+  spellScale, chooseRoot, noteName, pcName, linearTuning, positionShape, npsShape, shapes, fingering, chordVoicings, parseChordQuery, searchChords, CHORD_ORDER, OC_HOLES, OC_RANGE, ocarinaFingering };
 if (typeof module !== "undefined" && module.exports) module.exports = Theory;
 else G.Theory = Theory;
 })(typeof window !== "undefined" ? window : globalThis);

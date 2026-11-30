@@ -36,6 +36,8 @@ As diferenças vêm da síntese: nas cordas mudam o brilho do ataque, o ponto on
 - 26 tipos (tríades, tétrades, com tensões) em qualquer tom, com cifra no estilo brasileiro (7M, °, m7(♭5), 7(9)…)
 - Diagrama com **numeração dos dedos** (1 indicador … 4 mínimo), pestana, cordas soltas (○) e abafadas (×), e nota/grau de cada corda
 - Várias formas pelo braço, encontradas por um buscador (janela de 4 casas, cordas abafadas só nas pontas, tônica no baixo no violão/baixo) e ordenadas por conforto
+- **Busca:** campo à direita, acima das notas. Digite a cifra ou o nome (A, Am7, C#m7(b5), Bb7M, Lá, ré menor, sol 7…): aparece primeiro o acorde mais exato e depois as variações da mesma nota por ordem de quão comuns são (maior, menor, 7, m7, 7M, sus4…), cada uma com até 6 jeitos de fazer. Tocar num desenho faz o som; tocar no nome abre o acorde. Segue a cifra brasileira: A9 e A2 = A(add9), A7(9) = com sétima e nona
+- Botão **Dedo / Nota / Grau** no topo para trocar o que aparece dentro das bolinhas
 - Tocar numa corda do diagrama faz o som dela; "Tocar acorde" faz o rasgueado e "Arpejo", uma corda de cada vez
 - No teclado: inversões e dedos da mão direita (1 = polegar)
 
