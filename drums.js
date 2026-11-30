@@ -175,6 +175,26 @@ window.Drums = (() => {
     card.querySelector(".dk").outerHTML = kitSVG();
     // só as peças que estão na bateria escolhida (os nomes giram junto com o kit)
     for (const g of card.querySelectorAll(".dk-g")) if (!soundOf(g.dataset.g)) g.remove();
+    if (document.getElementById("app").classList.contains("full")) spread(card.querySelector(".dk"));
+  }
+  // tela cheia: o desenho ocupa a tela toda. As posições das peças esticam na proporção da tela
+  // (largura e altura cada uma no seu fator) e o tamanho delas usa o menor fator: continuam redondas e sem encostar.
+  function spread(svg) {
+    const r = svg.getBoundingClientRect();
+    if (r.width < 60 || r.height < 60) return;
+    const W = r.width, H = r.height, Lw = st.rot ? 470 : 640, Lh = st.rot ? 640 : 470;
+    const sx = W / Lw, sy = H / Lh, sc = Math.min(sx, sy), NS = "http://www.w3.org/2000/svg";
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.firstElementChild.removeAttribute("transform");
+    for (const g of [...svg.querySelectorAll(".dk-g")]) {
+      const sh = g.querySelector("circle, rect"), n = (a) => +sh.getAttribute(a);
+      const cx = sh.tagName === "circle" ? n("cx") : n("x") + n("width") / 2;
+      const cy = sh.tagName === "circle" ? n("cy") : n("y") + n("height") / 2;
+      const X = st.rot ? 470 - cy : cx, Y = st.rot ? cx : cy; // centro da peça no desenho (girado ou não)
+      const w = document.createElementNS(NS, "g"); // embrulho: a animação do toque continua no .dk-g
+      w.setAttribute("transform", `translate(${X * sx} ${Y * sy}) scale(${sc})${st.rot ? " rotate(90)" : ""} translate(${-cx} ${-cy})`);
+      g.parentNode.insertBefore(w, g); w.appendChild(g);
+    }
   }
 
   function hit(p, gain = 1) {
@@ -244,6 +264,8 @@ window.Drums = (() => {
       </div>`;
 
     drawKit();
+    let rz = 0; // redesenha quando o espaço muda (entrar/sair da tela cheia, girar o celular)
+    new ResizeObserver(() => { if (!visible) return; cancelAnimationFrame(rz); rz = requestAnimationFrame(drawKit); }).observe(root.querySelector(".dr-kit"));
     root.querySelector(".dr-kit").addEventListener("pointerdown", (e) => { // no cartão: o desenho é refeito ao girar
       const p = e.target.closest(".dk [data-p]");
       if (p) { e.preventDefault(); hit(p.dataset.p); }

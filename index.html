@@ -331,8 +331,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .dr-top { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 560px; flex: none; }
 .dr-top .dr-views { flex: 1; min-width: 0; }
 .dr-top .fullbtn { background: var(--chip); width: 40px; border-radius: 11px; }
-.app.full .drums { padding-top: calc(env(safe-area-inset-top) + 12px); }
-.app.full .dk { max-height: calc(100dvh - 190px); }
+
 .dk-lbl.dk-sm { font-size: 14px; }
 .dr-snd { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 560px; flex: none; flex-wrap: wrap; }
 .dr-sel { display: flex; align-items: center; gap: 6px; flex: 1 1 200px; min-width: 0; font-size: 13px; font-weight: 650; color: var(--muted); }
@@ -349,6 +348,16 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .dr-erm { font-size: 20px; line-height: 1; color: var(--muted); }
 .dr-etry:hover, .dr-erm:hover { background: var(--chip-hover); }
 .dr-edel { justify-self: start; color: var(--root); }
+/* bateria em tela cheia: só o kit, espalhado pela tela; o botão de sair fica em cima à esquerda */
+.app.full .drums { position: relative; overflow: hidden; gap: 0; padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 8px); }
+.app.full .drums > :not(.dr-top):not([data-pane="kit"]) { display: none !important; }
+.app.full .drums .dr-pane[data-pane="kit"] { display: flex !important; flex: 1; min-height: 0; max-width: none; }
+.app.full .drums .dr-pane[data-pane="kit"] > :not(.dr-kit) { display: none !important; }
+.app.full .dr-kit { flex: 1; min-height: 0; width: 100%; max-width: none !important; padding: 0; background: none; box-shadow: none; }
+.app.full .dr-kit .dr-rot { display: none; }
+.app.full .dk { width: 100%; height: 100%; max-height: none; }
+.app.full .dr-top { position: absolute; z-index: 5; top: calc(env(safe-area-inset-top) + 8px); left: calc(env(safe-area-inset-left) + 8px); width: auto; }
+.app.full .dr-top .dr-views { display: none; }
 .dr-rot { position: absolute; top: 8px; right: 8px; background: var(--chip); border-radius: 11px; }
 .dr-rot:hover { background: var(--chip-hover); }
 .dk.turn { animation: turn .35s ease-out; }
