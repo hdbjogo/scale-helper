@@ -1,5 +1,7 @@
 # Scale Helper
 
+**Abrir:** https://hdbjogo.github.io/scale-helper/
+
 Ferramenta de estudo em web app (PWA): escalas, acordes, afinador e metrônomo para **violão, guitarra, ukulele, cavaquinho, baixo (4, 5 e 6 cordas), teclado e ocarina**. Instala no iPhone pelo Safari → Compartilhar → **Adicionar à Tela de Início**, abre em tela cheia e funciona offline (o afinador precisa do endereço https por causa do microfone).
 
 ## Instrumentos e modelos
