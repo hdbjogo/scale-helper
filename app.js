@@ -1,0 +1,678 @@
+// Scale Helper: painel de opções, telas de escalas e acordes, troca de abas.
+"use strict";
+(() => {
+const T = window.Theory, R = window.Render, Snd = window.Sound;
+const $ = (s, r = document) => r.querySelector(s);
+const mod = T.mod;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// rootBass: no violão/baixo o acorde procurado tem a tônica no baixo (no ukulele/cavaquinho não dá)
+// models: o tipo do instrumento; o id é o nome do timbre em sound.js
+const INSTR = {
+  violao: { name: "Violão", short: "Violão", frets: 15, rootBass: true, tunings: [
+    { name: "Padrão", notes: [40, 45, 50, 55, 59, 64] },
+    { name: "Drop D", notes: [38, 45, 50, 55, 59, 64] },
+    { name: "Meio tom abaixo", notes: [39, 44, 49, 54, 58, 63] },
+    { name: "Um tom abaixo", notes: [38, 43, 48, 53, 57, 62] },
+    { name: "7 cordas (Dó)", notes: [36, 40, 45, 50, 55, 59, 64] },
+    { name: "7 cordas (Si)", notes: [35, 40, 45, 50, 55, 59, 64] },
+  ], models: [
+    { id: "nylon", name: "Clássico (nylon)", d: "Macio e redondo: MPB, bossa nova, erudito" },
+    { id: "flamenco", name: "Flamenco (nylon)", d: "Mais brilhante e seco, ataque forte" },
+    { id: "folk", name: "Folk (aço)", d: "Cordas de aço: brilhante e equilibrado" },
+    { id: "jumbo", name: "Jumbo (aço)", d: "Corpo grande: graves fortes e muito volume" },
+    { id: "doze", name: "12 cordas (aço)", d: "Cordas em pares (oitavas nos graves): cheio e cintilante" },
+  ] },
+  guitarra: { name: "Guitarra", short: "Guitarra", frets: 17, rootBass: true, tunings: [
+    { name: "Padrão", notes: [40, 45, 50, 55, 59, 64] },
+    { name: "Drop D", notes: [38, 45, 50, 55, 59, 64] },
+    { name: "Meio tom abaixo", notes: [39, 44, 49, 54, 58, 63] },
+    { name: "Um tom abaixo", notes: [38, 43, 48, 53, 57, 62] },
+    { name: "Drop C", notes: [36, 43, 48, 53, 57, 62] },
+    { name: "7 cordas (Si)", notes: [35, 40, 45, 50, 55, 59, 64] },
+  ], models: [
+    { id: "strat", name: "Strato (single-coil)", d: "Brilhante e cristalina: blues, funk, pop" },
+    { id: "tele", name: "Tele (single-coil da ponte)", d: "Agudo estalado (twang): country, rock clássico" },
+    { id: "lespaul", name: "Les Paul (humbucker)", d: "Grave e encorpada, sustain longo: rock" },
+    { id: "semi", name: "Semi-acústica (jazz)", d: "Escura e aveludada: jazz, blues suave" },
+    { id: "drive", name: "Com distorção", d: "Humbucker num amplificador saturado: rock pesado" },
+  ] },
+  ukulele: { name: "Ukulele", short: "Ukulele", frets: 15, rootBass: false, tunings: [
+    { name: "Padrão (Sol agudo)", notes: [67, 60, 64, 69] },
+    { name: "Sol grave", notes: [55, 60, 64, 69] },
+    { name: "Barítono", notes: [50, 55, 59, 64] },
+  ], models: [
+    { id: "soprano", name: "Soprano", d: "O menor e mais comum: agudo e curtinho" },
+    { id: "concert", name: "Concerto", d: "Um pouco maior: mais volume e sustain" },
+    { id: "tenor", name: "Tenor", d: "Corpo maior: mais grave e cheio" },
+  ] },
+  cavaquinho: { name: "Cavaquinho", short: "Cavaquinho", frets: 17, rootBass: false, tunings: [
+    { name: "Padrão", notes: [62, 67, 71, 74] },
+    { name: "Natural", notes: [62, 67, 71, 76] },
+  ], models: [
+    { id: "cavaco", name: "Cavaquinho", d: "Tampo de madeira e cordas de aço: choro e samba" },
+    { id: "banjo", name: "Banjo (cavaco-banjo)", d: "Pele no lugar do tampo: muito brilhante e curto, pagode" },
+  ] },
+  baixo: { name: "Baixo", short: "Baixo", frets: 15, rootBass: true, tunings: [
+    { name: "4 cordas", notes: [28, 33, 38, 43] },
+    { name: "5 cordas", notes: [23, 28, 33, 38, 43] },
+    { name: "6 cordas", notes: [23, 28, 33, 38, 43, 48] },
+    { name: "4 cordas Drop D", notes: [26, 33, 38, 43] },
+    { name: "4 cordas meio tom abaixo", notes: [27, 32, 37, 42] },
+  ], models: [
+    { id: "jazzbass", name: "Jazz Bass (dedo)", d: "Definido, com médios: pop, funk, MPB" },
+    { id: "pbass", name: "Precision (dedo)", d: "Grave cheio e \"socado\": rock, soul" },
+    { id: "palheta", name: "Com palheta", d: "Ataque marcado: rock, punk" },
+    { id: "slap", name: "Slap", d: "Estalado e percussivo: funk" },
+    { id: "fretless", name: "Fretless", d: "Sem trastes: som \"mwah\", cantado" },
+    { id: "upright", name: "Contrabaixo acústico", d: "De pé, escuro e curto: jazz, samba, choro" },
+  ] },
+  piano: { name: "Teclado", short: "Teclado", models: [
+    { id: "grand", name: "Piano de cauda", d: "Cheio e brilhante" },
+    { id: "armario", name: "Piano de armário", d: "Mais seco e um pouco \"honky-tonk\"" },
+    { id: "epiano", name: "Piano elétrico", d: "Tipo Rhodes: macio, com sino no ataque" },
+    { id: "organ", name: "Órgão", d: "Som contínuo, com vibrato: gospel, rock" },
+    { id: "harpsi", name: "Cravo", d: "Cordas pinçadas (oitava junto): barroco" },
+    { id: "synth", name: "Sintetizador", d: "Dente de serra com filtro: anos 80, pop" },
+  ] },
+  // tr: transposição em relação à ocarina alto (o dedilhado é o mesmo)
+  ocarina: { name: "Ocarina (12 furos)", short: "Ocarina", models: [
+    { id: "ocAlto", name: "Alto em Dó", d: "A mais comum: Lá4 a Fá6", tr: 0 },
+    { id: "ocSoprano", name: "Soprano em Dó", d: "Uma oitava acima: mais aguda e clara", tr: 12 },
+    { id: "ocBass", name: "Baixo em Dó", d: "Uma oitava abaixo: grave e soprosa", tr: -12 },
+  ] },
+};
+const ORDER = ["violao", "guitarra", "ukulele", "cavaquinho", "baixo", "piano", "ocarina"];
+const PIANO_START = { 1: 60, 2: 48, 3: 48, 4: 36 };
+const DEG_COLORS = { 1: "var(--root)", 2: "#d97706", 3: "#16a34a", 4: "#0e9fb3", 5: "#2b63d9", 6: "#7c3aed", 7: "#d6336c" };
+
+const KEY = "scaleHelper.v1";
+const DEF = {
+  tab: "scales", inst: "violao", tuning: { violao: 0, guitarra: 0, ukulele: 0, cavaquinho: 0, baixo: 0 },
+  model: { violao: "nylon", guitarra: "strat", ukulele: "soprano", cavaquinho: "cavaco", baixo: "jazzbass", piano: "grand", ocarina: "ocAlto" },
+  rootPc: 9, spell: "auto", family: "penta", scale: "pentaMinor", shapeMode: "pos", shapeIdx: 0, ghost: true,
+  label: "note", names: "letters", colorDeg: false, orient: "auto", lefty: false,
+  pianoOct: 2, pianoOne: false, sideOpen: true, closed: [],
+  chord: "M", voicing: -1, chordLabel: "finger", inversion: 0, sustain: 2.5,
+};
+let S = load();
+function load() {
+  const s = JSON.parse(JSON.stringify(DEF));
+  try { Object.assign(s, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  return s;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+function fix() {
+  if (!INSTR[S.inst]) S.inst = "violao";
+  if (!["scales", "chords", "tuner", "metro"].includes(S.tab)) S.tab = "scales";
+  const fam = T.FAMILIES.find((f) => f.id === S.family) || T.FAMILIES[0];
+  S.family = fam.id;
+  if (!fam.scales.some((s) => s.id === S.scale)) S.scale = fam.scales[0].id;
+  const sc = T.SCALES[S.scale];
+  if (S.shapeMode === "nps" && sc.semis.length < 7) S.shapeMode = "pos";
+  S.shapeIdx = mod(S.shapeIdx | 0, sc.semis.length);
+  S.tuning = Object.assign({}, DEF.tuning, S.tuning);
+  for (const id of ORDER) if (INSTR[id].tunings && !INSTR[id].tunings[S.tuning[id]]) S.tuning[id] = 0;
+  S.model = Object.assign({}, DEF.model, S.model);
+  for (const id of ORDER) if (!INSTR[id].models.some((x) => x.id === S.model[id])) S.model[id] = DEF.model[id];
+  const tr = curModel().tr || 0;
+  OC_LO = T.OC_RANGE[0] + tr; OC_HI = T.OC_RANGE[1] + tr;
+  S.rootPc = mod(S.rootPc | 0, 12);
+  if (!T.CHORDS[S.chord]) S.chord = "M";
+  if (!PIANO_START[S.pianoOct]) S.pianoOct = 2;
+  S.sustain = Math.max(0.2, Math.min(8, +S.sustain || 2.5));
+  Snd.setSustain(S.sustain);
+}
+function set(patch) { Object.assign(S, patch); fix(); save(); ocCur = null; render(); }
+
+const isPiano = () => S.inst === "piano";
+const isOcarina = () => S.inst === "ocarina";
+const isFret = () => !!INSTR[S.inst].tunings;
+// extensão da ocarina (depende do modelo: soprano/alto/baixo) e dedilhado transposto
+let OC_LO = T.OC_RANGE[0], OC_HI = T.OC_RANGE[1];
+const curModel = () => INSTR[S.inst].models.find((x) => x.id === S.model[S.inst]) || INSTR[S.inst].models[0];
+const ocFing = (midi) => T.ocarinaFingering(midi - (curModel().tr || 0));
+// nota de referência no meio da extensão do instrumento (para os chips de nota e o slider de som)
+const baseMidi = () => (isPiano() ? 60 : isOcarina() ? OC_LO + 3 : T.linearTuning(tuningNotes())[0] + 12);
+const tuningNotes = () => INSTR[S.inst].tunings[S.tuning[S.inst]].notes;
+const solfa = () => S.names === "solfa";
+const soundKind = () => S.model[S.inst];
+
+function scaleModel() {
+  const scale = T.SCALES[S.scale];
+  const root = T.chooseRoot(S.rootPc, S.spell, scale);
+  const notes = T.spellScale(root, scale);
+  return { scale, root, notes, byPc: new Map(notes.map((n) => [n.pc, n])) };
+}
+function chordModel() {
+  const chord = T.CHORDS[S.chord];
+  const root = T.chooseRoot(S.rootPc, S.spell, chord);
+  const notes = T.spellScale(root, chord);
+  return { chord, root, notes, byPc: new Map(notes.map((n) => [n.pc, n])) };
+}
+const usesFlats = (m) => m.notes.filter((n) => n.acc < 0).length > m.notes.filter((n) => n.acc > 0).length || m.root.acc < 0;
+const nameOf = (n) => T.noteName(n, solfa());
+const pcLabel = (pc, m) => { const n = m && m.byPc.get(pc); return n ? nameOf(n) : T.pcName(pc, m ? usesFlats(m) : false, solfa()); };
+const midiLabel = (midi, m) => pcLabel(mod(midi, 12), m) + (Math.floor(midi / 12) - 1);
+function fillFor(n) {
+  if (n.i === 0) return "var(--root)";
+  return S.colorDeg ? DEG_COLORS[T.degNum(n.deg) % 7 || 7] : "var(--dot)";
+}
+const labelFor = (n) => (S.label === "degree" ? T.degLabel(n.deg) : nameOf(n));
+const mark = (n, ghost, key, text) => ({ fill: fillFor(n), text: text != null ? text : labelFor(n), ghost, root: n.i === 0, key, pc: n.pc });
+function rootTitle(m) { return `<span class="key">${esc(nameOf(m.notes[0]))}</span>`; }
+const fmtSec = (x) => x.toFixed(1).replace(".", ",") + " s";
+function isVertical(W, H) { return S.orient === "vertical" || (S.orient === "auto" && H > W * 1.15); }
+
+// ======================= painel lateral =======================
+const chip = (act, v, label, on, extra = "") => `<button class="chip${extra}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${label}</button>`;
+const seg = (act, items, cur) => `<div class="seg">${items.map(([v, l, dis]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${String(v) === String(cur)}"${dis ? " disabled" : ""}>${l}</button>`).join("")}</div>`;
+const sw = (act, label, on) => `<label class="switch"><span>${label}</span><input type="checkbox" data-act="${act}"${on ? " checked" : ""}></label>`;
+
+function renderSide() {
+  const app = $("#app");
+  const sideTab = S.tab === "scales" || S.tab === "chords";
+  app.classList.toggle("no-side", !sideTab);
+  document.querySelectorAll(".sec").forEach((d) => {
+    d.hidden = !d.dataset.tabs.split(" ").includes(S.tab);
+    d.open = !S.closed.includes(d.dataset.sec);
+  });
+  if (!sideTab) return;
+  const inst = INSTR[S.inst];
+  const m = S.tab === "chords" ? chordModel() : scaleModel();
+
+  // instrumento
+  let h = `<div class="chips">${ORDER.map((id) => chip("inst", id, INSTR[id].short, S.inst === id)).join("")}</div>`;
+  h += `<div class="lbl">Modelo</div><div class="opts">${inst.models.map((x) =>
+    `<button class="opt" data-act="model" data-v="${x.id}" aria-pressed="${x.id === S.model[S.inst]}"><b>${esc(x.name)}</b><small>${esc(x.d)}</small></button>`).join("")}</div>`;
+  if (inst.tunings) {
+    h += `<div class="lbl">Afinação</div><select data-act="tuning">${inst.tunings.map((t, i) =>
+      `<option value="${i}"${i === S.tuning[S.inst] ? " selected" : ""}>${esc(t.name)} — ${t.notes.map((x) => T.pcName(mod(x, 12), false, solfa())).join(" ")}</option>`).join("")}</select>`;
+  }
+  $("#s-inst").innerHTML = h;
+  $("#v-inst").textContent = inst.short + " · " + curModel().name;
+
+  // tônica
+  const struct = S.tab === "chords" ? m.chord : m.scale;
+  const rootName = (pc) => nameOf({ ...T.chooseRoot(pc, S.spell, struct) });
+  h = `<div class="roots">${Array.from({ length: 12 }, (_, pc) => chip("root", pc, rootName(pc), S.rootPc === pc, R.BLACK[pc] ? " blk" : "")).join("")}</div>`;
+  h += `<div class="lbl">Teclas pretas</div>` + seg("spell", [["sharp", "Sustenido ♯"], ["auto", "Auto"], ["flat", "Bemol ♭"]], S.spell);
+  h += `<p class="hint">Auto escolhe a grafia com menos acidentes (ex.: Si♭ maior em vez de Lá♯ maior).</p>`;
+  $("#s-root").innerHTML = h;
+  $("#v-root").textContent = nameOf(m.notes[0]);
+
+  if (S.tab === "scales") {
+    $("#s-family").innerHTML = `<div class="chips">${T.FAMILIES.map((f) => chip("family", f.id, f.name, S.family === f.id)).join("")}</div>`;
+    const fam = T.FAMILIES.find((f) => f.id === S.family);
+    $("#v-family").textContent = fam.name;
+    const sc = m.scale;
+    $("#s-scale").innerHTML = `<div class="opts">${fam.scales.map((s) =>
+      `<button class="opt" data-act="scale" data-v="${s.id}" aria-pressed="${s.id === S.scale}"><b>${esc(s.name)}${s.alt ? ` <small>(${esc(s.alt)})</small>` : ""}</b><small>${s.degrees.map(T.degLabel).join(" ")}</small></button>`).join("")}</div>
+      <p class="desc">${esc(sc.d)} <span style="color:var(--muted)">${sc.semis.length} notas.</span></p>`;
+    $("#v-scale").textContent = sc.name;
+
+    // desenho
+    if (isOcarina()) {
+      h = `<p class="hint">Ocarina de 12 furos, ${esc(curModel().name.toLowerCase())}, de ${esc(midiLabel(OC_LO))} a ${esc(midiLabel(OC_HI))}. Toque nas notas embaixo para ouvir e ver o dedilhado; "Tocar escala" mostra o dedilhado de cada nota.</p>
+        <p class="hint">Furo preto = tampado, claro = aberto, metade preta = meio furo. Contorno tracejado = furo do polegar (por baixo). Os furinhos ao lado dos médios são os subfuros (Si e Lá graves). Sustenidos e subfuros podem variar um pouco conforme o fabricante.</p>`;
+      $("#v-shape").textContent = "Dedilhado";
+    } else if (isPiano()) {
+      h = `<div class="lbl">Teclado</div>` + seg("pianoOct", [[1, "1 oitava"], [2, "2"], [3, "3"], [4, "4"]], S.pianoOct);
+      h += `<div class="lbl">Mostrar</div>` + seg("pianoOne", [["0", "Todas as notas"], ["1", "Uma oitava"]], S.pianoOne ? "1" : "0");
+      if (S.pianoOne) h += sw("ghost", "Mostrar o resto esmaecido", S.ghost);
+      $("#v-shape").textContent = S.pianoOne ? "Uma oitava" : "Todas";
+    } else {
+      const n = sc.semis.length;
+      h = seg("shapeMode", [["all", "Braço todo"], ["pos", "Posições"], ["nps", "3 por corda", n < 7]], S.shapeMode);
+      if (S.shapeMode !== "all") {
+        const list = T.shapes(S.shapeMode, T.linearTuning(tuningNotes()), S.rootPc, sc);
+        h += `<div class="pos-grid">${list.map((x, i) => `<button class="chip" data-act="shape" data-v="${i}" aria-pressed="${i === S.shapeIdx}">${i + 1}<small>casa ${x.start}</small></button>`).join("")}</div>`;
+        h += sw("ghost", "Mostrar o resto da escala esmaecido", S.ghost);
+        h += S.shapeMode === "pos"
+          ? `<p class="hint">Cada posição começa num grau da escala na corda mais grave e cabe em 4 casas (um dedo por casa). A posição 1 começa na tônica. ${n === 5 ? "Na pentatônica são as 5 caixas clássicas; a maior usa os mesmos desenhos da menor relativa." : n === 7 ? "Nas escalas de 7 notas, 5 delas correspondem ao sistema CAGED." : ""}</p>`
+          : `<p class="hint">Sempre 3 notas em cada corda: desenhos mais longos, bons para tocar rápido e subir pelo braço.</p>`;
+        $("#v-shape").textContent = `${S.shapeMode === "pos" ? "Posição" : "3 por corda"} ${S.shapeIdx + 1}/${n}`;
+      } else {
+        h += `<p class="hint">Todas as notas da escala no braço inteiro. Escolha "Posições" para ver os desenhos (caixas).</p>`;
+        $("#v-shape").textContent = "Braço todo";
+      }
+    }
+    $("#s-shape").innerHTML = h;
+  } else {
+    // tipo de acorde
+    $("#s-chord").innerHTML = T.CHORD_GROUPS.map((g) => `<div class="lbl">${g.name}</div><div class="chips">${g.list.map((c) =>
+      chip("chord", c.id, esc(nameOf(m.notes[0]) + c.sym), S.chord === c.id)).join("")}</div>`).join("") +
+      `<p class="desc"><b>${esc(nameOf(m.notes[0]) + m.chord.sym)}</b>: ${esc(m.chord.name.toLowerCase())}. Notas: ${m.chord.degrees.map(T.degLabel).join(" ")}${m.chord.opt.length ? ` (a ${m.chord.opt.map(T.degLabel).join(", ")} pode ficar de fora)` : ""}.</p>`;
+    $("#v-chord").textContent = nameOf(m.notes[0]) + m.chord.sym;
+  }
+
+  // exibição
+  if (S.tab === "scales") {
+    h = `<div class="lbl">Dentro da bolinha</div>` + seg("label", [["note", "Nome da nota"], ["degree", "Grau"]], S.label);
+  } else {
+    h = `<div class="lbl">Dentro da bolinha</div>` + seg("chordLabel", [["finger", "Dedo"], ["note", "Nota"], ["degree", "Grau"]], S.chordLabel);
+    if (isOcarina()) h += `<p class="hint">A ocarina toca uma nota por vez: o acorde sai como arpejo, e o dedilhado de cada nota aparece no desenho.</p>`;
+    else h += `<p class="hint">Dedos: 1 indicador, 2 médio, 3 anelar, 4 mínimo${isPiano() ? " (no teclado, 1 é o polegar)" : ""}.</p>`;
+  }
+  h += `<div class="lbl">Nomes das notas</div>` + seg("names", [["letters", "C D E F G A B"], ["solfa", "Dó Ré Mi"]], S.names);
+  h += sw("colorDeg", "Cores por grau", S.colorDeg);
+  if (isFret()) {
+    if (S.tab === "scales") h += `<div class="lbl">Braço</div>` + seg("orient", [["auto", "Automático"], ["horizontal", "Deitado"], ["vertical", "Em pé"]], S.orient);
+    h += sw("lefty", "Canhoto", S.lefty);
+  }
+  $("#s-view").innerHTML = h;
+
+  // som
+  $("#s-sound").innerHTML = `<div class="lbl">Duração do som</div>
+    <div class="slider-row"><input type="range" data-act="sustain" min="0.2" max="8" step="0.1" value="${S.sustain}" aria-label="Duração do som"><output id="o-sustain">${fmtSec(S.sustain)}</output></div>
+    <p class="hint">Por quanto tempo a corda ou tecla continua soando depois do toque. Vale também para os acordes, as escalas tocadas e as notas de referência do afinador.</p>`;
+  $("#v-sound").textContent = fmtSec(S.sustain);
+  $("#v-view").textContent = (S.names === "solfa" ? "Dó Ré Mi" : "C D E") + (S.lefty && isFret() ? " · canhoto" : "");
+}
+
+// ======================= escalas =======================
+let scGeo = null, scModel = null;
+function renderScales() {
+  const m = (scModel = scaleModel());
+  const sc = m.scale;
+  $("#sc-title").innerHTML = `${rootTitle(m)} ${esc(sc.name)}`;
+  $("#sc-sub").textContent = sc.degrees.map(T.degLabel).join("  ") + (sc.alt ? `  ·  ${sc.alt}` : "");
+  $("#sc-notes").innerHTML = m.notes.map((n) =>
+    `<button class="nchip" data-act="note" data-v="${n.pc}"><i style="background:${fillFor(n)}"></i><b>${esc(nameOf(n))}</b><small>${T.degLabel(n.deg)}</small></button>`).join("");
+  const nav = $("#sc-nav");
+  nav.hidden = !isFret() || S.shapeMode === "all";
+  if (!nav.hidden) $("#sc-navlbl").textContent = `${S.shapeMode === "pos" ? "Posição" : "3/corda"} ${S.shapeIdx + 1} de ${sc.semis.length}`;
+  drawScaleBoard();
+}
+
+function drawScaleBoard() {
+  const el = $("#sc-board"), m = scModel;
+  el.classList.toggle("keys", !isFret());
+  const W = el.clientWidth, H = el.clientHeight;
+  if (!W || !H || !m) return;
+  if (isOcarina()) {
+    const marks = [];
+    for (let k = OC_LO; k <= OC_HI; k++) { const n = m.byPc.get(mod(k, 12)); if (n) marks.push([k, mark(n, false, "k" + k)]); }
+    if (ocCur == null) ocCur = OC_LO + mod(S.rootPc - OC_LO, 12);
+    drawOcarina(el, W, H, marks, m, (g) => (scGeo = g));
+    Snd.warm(soundKind(), marks.map(([k]) => k));
+    return;
+  }
+  if (isPiano()) {
+    const start = PIANO_START[S.pianoOct], end = start + 12 * S.pianoOct;
+    const lo = S.pianoOne ? start + mod(S.rootPc - start, 12) : start, hi = S.pianoOne ? lo + 12 : end;
+    const marks = [];
+    for (let k = start; k <= end; k++) {
+      const n = m.byPc.get(mod(k, 12));
+      if (!n) continue;
+      const ghost = k < lo || k > hi;
+      if (ghost && !S.ghost) continue;
+      marks.push([k, mark(n, ghost, "k" + k)]);
+    }
+    const r = R.piano({ W, H, start, end, marks, cLabel: (k) => midiLabel(k) });
+    el.innerHTML = r.svg; scGeo = r.geo;
+    Snd.warm(soundKind(), marks.map(([k]) => k));
+    return;
+  }
+  const tun = tuningNotes(), lt = T.linearTuning(tun);
+  const list = S.shapeMode === "all" ? [] : T.shapes(S.shapeMode, lt, S.rootPc, m.scale);
+  const shape = list[S.shapeIdx];
+  const inShape = shape && new Set(shape.notes.map((q) => q.s + ":" + q.f));
+  let F = INSTR[S.inst].frets;
+  for (const sh of list) F = Math.max(F, sh.maxF);
+  const marks = [];
+  for (let s = 0; s < tun.length; s++) for (let f = 0; f <= F; f++) {
+    const n = m.byPc.get(mod(tun[s] + f, 12));
+    if (!n) continue;
+    const key = s + ":" + f, ghost = !!shape && !inShape.has(key);
+    if (ghost && !S.ghost) continue;
+    marks.push([key, mark(n, ghost, key)]);
+  }
+  marks.sort((a, b) => b[1].ghost - a[1].ghost);
+  const r = R.fretboard({ W, H, tuning: tun, frets: F, vertical: isVertical(W, H), lefty: S.lefty, marks, bass: S.inst === "baixo",
+    openNames: tun.map((t) => pcLabel(mod(t, 12), m)) });
+  el.innerHTML = r.svg; scGeo = r.geo;
+}
+
+function scaleSequence() {
+  const m = scModel;
+  const upDown = (up) => up.concat(up.slice(0, -1).reverse());
+  if (isOcarina()) {
+    const r0 = OC_LO + mod(S.rootPc - OC_LO, 12), up = [];
+    for (let k = r0; k <= Math.min(r0 + 12, OC_HI); k++) if (m.byPc.has(mod(k, 12))) up.push({ midi: k, key: "k" + k, voice: "oc" });
+    return upDown(up);
+  }
+  if (isPiano()) {
+    const start = PIANO_START[S.pianoOct], r0 = start + mod(S.rootPc - start, 12), up = [];
+    for (let k = r0; k <= r0 + 12; k++) if (m.byPc.has(mod(k, 12))) up.push({ midi: k, key: "k" + k, voice: "k" + k });
+    return upDown(up);
+  }
+  const tun = tuningNotes();
+  const list = T.shapes(S.shapeMode === "all" ? "pos" : S.shapeMode, T.linearTuning(tun), S.rootPc, m.scale);
+  let notes = S.shapeMode === "all" ? list[0].notes : list[S.shapeIdx].notes;
+  if (S.shapeMode === "all") { // uma oitava, da tônica à tônica
+    const j = notes.findIndex((q, i) => i > 0 && mod(tun[q.s] + q.f, 12) === S.rootPc);
+    if (j > 0) notes = notes.slice(0, j + 1);
+  }
+  return upDown(notes.map((q) => ({ midi: tun[q.s] + q.f, key: q.s + ":" + q.f, voice: "s" + q.s })));
+}
+
+// ======================= acordes =======================
+let chGeo = null, chModel = null, chVo = null, chVoKey = "";
+function voicings() {
+  const key = [S.inst, S.tuning[S.inst], S.rootPc, S.chord].join("|");
+  if (key !== chVoKey) {
+    const inst = INSTR[S.inst];
+    chVo = T.chordVoicings(tuningNotes(), S.rootPc, T.CHORDS[S.chord], { rootBass: inst.rootBass, frets: inst.frets, max: 10 });
+    chVoKey = key;
+  }
+  return chVo;
+}
+const curVoicing = (vo) => (S.voicing >= 0 && S.voicing < vo.list.length ? S.voicing : vo.best);
+
+// teclado: acorde perto do Dó central, com inversões
+function pianoChord(m) {
+  let base = 60 + S.rootPc;
+  if (base > 66) base -= 12;
+  const tones = m.chord.up.map((u, i) => ({ midi: base + u, n: m.notes[i] })).sort((a, b) => a.midi - b.midi);
+  const inv = Math.min(S.inversion, tones.length - 1);
+  for (let i = 0; i < inv; i++) tones[i].midi += 12;
+  tones.sort((a, b) => a.midi - b.midi);
+  const k = tones.length;
+  const fingers = k === 2 ? [1, 5] : k === 3 ? (inv === 1 ? [1, 2, 5] : [1, 3, 5]) : k === 4 ? [1, 2, 3, 5] : [1, 2, 3, 4, 5];
+  tones.forEach((t, i) => (t.finger = fingers[i] || ""));
+  return tones;
+}
+
+function renderChords() {
+  const m = (chModel = chordModel());
+  const name = nameOf(m.notes[0]) + m.chord.sym;
+  $("#ch-title").innerHTML = `<span class="key">${esc(name)}</span> <small style="font-weight:500;color:var(--muted);font-size:15px">${esc(m.chord.name)}</small>`;
+  $("#ch-sub").textContent = m.chord.degrees.map(T.degLabel).join("  ");
+  $("#ch-notes").innerHTML = m.notes.map((n) =>
+    `<button class="nchip" data-act="note" data-v="${n.pc}"><i style="background:${fillFor(n)}"></i><b>${esc(nameOf(n))}</b><small>${T.degLabel(n.deg)}</small></button>`).join("");
+  const vEl = $("#ch-voicings");
+  vEl.hidden = isOcarina();
+  if (isOcarina()) {
+    vEl.innerHTML = "";
+  } else if (isPiano()) {
+    const n = m.chord.semis.length;
+    const names = ["Fundamental", "1ª inversão", "2ª inversão", "3ª inversão", "4ª inversão"];
+    vEl.innerHTML = names.slice(0, n).map((t, i) => `<button class="vthumb inv" data-act="inversion" data-v="${i}" aria-pressed="${i === Math.min(S.inversion, n - 1)}">${t}</button>`).join("");
+  } else {
+    const vo = voicings(), cur = curVoicing(vo), tun = tuningNotes();
+    vEl.innerHTML = vo.list.map((v, i) => {
+      const d = R.diagram({ W: 76, H: 84, tuning: tun, v, lefty: S.lefty, mini: true, dot: (s) => { const nn = m.byPc.get(mod(tun[s] + v.frets[s], 12)); return { fill: fillFor(nn), root: nn.i === 0 }; } });
+      const pos = v.maxF <= 4 ? "aberto" : `casa ${v.minF}`;
+      return `<button class="vthumb" data-act="voicing" data-v="${i}" aria-pressed="${i === cur}">${d.svg}<span>${pos}</span></button>`;
+    }).join("");
+  }
+  drawChordDiagram();
+}
+
+function drawChordDiagram() {
+  const el = $("#ch-diagram"), m = chModel;
+  el.classList.toggle("keys", !isFret());
+  const W = el.clientWidth, H = el.clientHeight;
+  if (!W || !H || !m) return;
+  const lbl = (n, finger) => (S.chordLabel === "finger" ? finger : S.chordLabel === "degree" ? T.degLabel(n.deg) : nameOf(n));
+  if (isOcarina()) {
+    const set = new Set(ocarinaChord().map((q) => q.midi));
+    const marks = [];
+    for (let k = OC_LO; k <= OC_HI; k++) {
+      const n = m.byPc.get(mod(k, 12));
+      if (n) marks.push([k, mark(n, !set.has(k), "k" + k, lbl(n, nameOf(n)))]);
+    }
+    if (ocCur == null) ocCur = [...set][0];
+    drawOcarina(el, W, H, marks, m, (g) => (chGeo = g));
+    Snd.warm(soundKind(), [...set]);
+    return;
+  }
+  if (isPiano()) {
+    const tones = pianoChord(m);
+    const start = Math.floor(tones[0].midi / 12) * 12 - (tones[0].midi % 12 < 3 ? 12 : 0);
+    const end = Math.max(start + 24, Math.ceil((tones[tones.length - 1].midi + 1) / 12) * 12);
+    const marks = tones.map((t) => [t.midi, mark(t.n, false, "k" + t.midi, lbl(t.n, t.finger))]);
+    const r = R.piano({ W, H, start, end, marks, cLabel: (k) => midiLabel(k) });
+    el.innerHTML = r.svg; chGeo = r.geo;
+    Snd.warm(soundKind(), tones.map((t) => t.midi));
+    return;
+  }
+  const vo = voicings();
+  if (!vo.list.length) { el.innerHTML = `<p class="empty">Não achei uma forma confortável desse acorde neste instrumento.</p>`; chGeo = null; return; }
+  const v = vo.list[curVoicing(vo)], tun = tuningNotes();
+  const noteAt = (s) => m.byPc.get(mod(tun[s] + v.frets[s], 12));
+  const r = R.diagram({
+    W, H, tuning: tun, v, lefty: S.lefty,
+    dot: (s) => { const n = noteAt(s); return { fill: fillFor(n), root: n.i === 0, text: lbl(n, v.fingers[s] || "") }; },
+    below: (s) => (v.frets[s] < 0 ? ["×", ""] : [nameOf(noteAt(s)), T.degLabel(noteAt(s).deg)]),
+  });
+  el.innerHTML = r.svg; chGeo = r.geo;
+}
+
+// ocarina toca uma nota por vez: o acorde vira arpejo a partir da tônica mais grave
+function ocarinaChord() {
+  const r0 = OC_LO + mod(S.rootPc - OC_LO, 12);
+  return T.CHORDS[S.chord].up.slice().sort((a, b) => a - b).map((u) => r0 + u).filter((k) => k <= OC_HI)
+    .map((k) => ({ midi: k, key: "k" + k, voice: "oc" }));
+}
+function chordNotes() {
+  if (isOcarina()) return ocarinaChord();
+  if (isPiano()) return pianoChord(chModel).map((t) => ({ midi: t.midi, key: "k" + t.midi, voice: "k" + t.midi }));
+  const vo = voicings();
+  if (!vo.list.length) return [];
+  const v = vo.list[curVoicing(vo)], tun = tuningNotes(), out = [];
+  v.frets.forEach((f, s) => { if (f >= 0) out.push({ midi: tun[s] + f, key: "d" + s, voice: "s" + s }); });
+  return out;
+}
+function strum() {
+  stopSeq();
+  chordNotes().forEach((q, i) => {
+    const delay = isOcarina() ? i * 0.22 : isPiano() ? i * 0.012 : i * 0.035;
+    Snd.play(soundKind(), q.midi, q.voice, delay);
+    setTimeout(() => flash($("#ch-diagram"), chGeo, q), delay * 1000);
+  });
+}
+
+// ======================= tocar / animar =======================
+function flash(el, geo, q, m) {
+  const svg = el.querySelector("svg");
+  if (!svg) return;
+  const ball = svg.querySelector(`.ball[data-k="${q.key}"]`);
+  if (ball) { ball.classList.remove("hit"); void ball.getBBox(); ball.classList.add("hit"); }
+  if (geo && geo.kind === "ocarina") ocShow(svg, q.midi);
+  if (geo && (geo.kind === "piano" || geo.kind === "ocarina")) {
+    const k = svg.querySelector(`[data-m="${q.midi}"]`);
+    if (k) { k.classList.add("down"); setTimeout(() => k.classList.remove("down"), 220); }
+  }
+  if (!ball && geo && geo.kind === "fret") { // nota fora da escala: bolinha cinza que some
+    const [x, y] = geo.pos(q.s, q.f);
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.innerHTML = R.ball(x, y, geo.r, { fill: "var(--muted)", text: pcLabel(mod(q.midi, 12), m), key: "tmp", cls: "tmp" });
+    svg.querySelector(".fx").appendChild(g);
+    setTimeout(() => g.remove(), 950);
+  }
+}
+
+// ---- ocarina: desenho com o dedilhado da nota atual + faixa de notas para tocar ----
+let ocCur = null;
+function ocText(midi) {
+  const m = S.tab === "chords" ? chModel : scModel, n = m && m.byPc.get(mod(midi, 12));
+  const fing = ocFing(midi);
+  const half = fing && Object.values(fing).includes(0.5);
+  return { title: midiLabel(midi, m), sub: (n ? `grau ${T.degLabel(n.deg)}` : "fora da " + (S.tab === "chords" ? "harmonia" : "escala")) + (half ? " · meio furo" : "") };
+}
+function drawOcarina(el, W, H, marks, m, setGeo) {
+  const t = ocText(ocCur);
+  const r = R.ocarina({ W, H, fing: ocFing(ocCur), title: t.title, sub: t.sub,
+    strip: { start: OC_LO, end: OC_HI, marks, cLabel: (k) => midiLabel(k) } });
+  el.innerHTML = r.svg; setGeo(r.geo);
+}
+function ocShow(svg, midi) {
+  ocCur = midi;
+  const t = ocText(midi);
+  svg.querySelector(".oc-holes").innerHTML = R.ocHoles(ocFing(midi));
+  svg.querySelector(".oc-title").textContent = t.title;
+  svg.querySelector(".oc-sub").textContent = t.sub;
+}
+
+let seqT = null, seqBtn = null;
+function stopSeq() {
+  clearTimeout(seqT); seqT = null;
+  if (seqBtn) { seqBtn.classList.remove("on"); seqBtn.innerHTML = seqBtn.dataset.html; seqBtn = null; }
+}
+function runSeq(seq, btn, el, getGeo, gap) {
+  const was = seqBtn === btn;
+  stopSeq();
+  if (was || !seq.length) return;
+  seqBtn = btn; btn.dataset.html = btn.innerHTML; btn.classList.add("on");
+  btn.innerHTML = "■ <span class=\"lbl-t\">Parar</span>";
+  let i = 0;
+  const step = () => {
+    if (i >= seq.length) { stopSeq(); return; }
+    const q = seq[i++];
+    Snd.play(soundKind(), q.midi, q.voice);
+    flash(el, getGeo(), q);
+    seqT = setTimeout(step, i === seq.length ? 700 : gap);
+  };
+  step();
+}
+
+function playPc(pc) { // tocar uma nota pelo chip: acende todas as bolinhas dessa nota
+  const base = baseMidi();
+  const midi = base + mod(pc - base, 12);
+  Snd.play(soundKind(), midi, "chip");
+  const el = S.tab === "chords" ? $("#ch-diagram") : $("#sc-board");
+  el.querySelectorAll(`.ball[data-pc="${pc}"]`).forEach((b) => { b.classList.remove("hit"); void b.getBBox(); b.classList.add("hit"); });
+}
+
+// toque no instrumento (arrastar = deslizar/rasgueado)
+function bindTouch(el, getGeo, getModel) {
+  let down = false, last = null;
+  const at = (e) => {
+    const svg = el.querySelector("svg");
+    if (!svg) return null;
+    const rc = svg.getBoundingClientRect();
+    return R.hit(getGeo(), e.clientX - rc.left, e.clientY - rc.top);
+  };
+  const hitIt = (h) => { Snd.play(soundKind(), h.midi, isOcarina() ? "oc" : h.voice); flash(el, getGeo(), h, getModel()); }; // ocarina: uma nota por vez
+  el.addEventListener("pointerdown", (e) => {
+    Snd.unlock();
+    const h = at(e);
+    if (!h) return;
+    down = true; last = h.key; hitIt(h);
+    if (!el.classList.contains("keys")) try { el.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!down) return;
+    const h = at(e);
+    if (h && h.key !== last) { last = h.key; hitIt(h); }
+  });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) el.addEventListener(ev, () => { down = false; last = null; });
+}
+
+// ======================= geral =======================
+function render() {
+  document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.v === S.tab)));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.dataset.view === S.tab));
+  $("#app").classList.toggle("side-closed", !S.sideOpen);
+  renderSide();
+  if (S.tab === "scales") renderScales();
+  else if (S.tab === "chords") renderChords();
+  if (S.tab === "tuner") window.Tuner.show(tunerInfo()); else window.Tuner.hide();
+  if (S.tab === "metro") window.Metro.show();
+}
+function tunerInfo() {
+  return { inst: S.inst, kind: soundKind(), name: INSTR[S.inst].short, notes: isFret() ? tuningNotes() : null, label: (midi) => midiLabel(midi), solfa: solfa() };
+}
+const mobile = () => matchMedia("(max-width: 760px)").matches;
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b || b.tagName === "INPUT" || b.tagName === "SELECT") return;
+  const a = b.dataset.act, v = b.dataset.v;
+  Snd.unlock();
+  switch (a) {
+    case "tab": stopSeq(); set({ tab: v }); break;
+    case "menu": break;
+    case "closeSide": $("#app").classList.remove("drawer"); break;
+    case "inst": stopSeq(); set({ inst: v, voicing: -1 }); break;
+    case "model": { // troca o modelo e toca a tônica para ouvir o timbre novo
+      stopSeq(); set({ model: { ...S.model, [S.inst]: v } });
+      const base = baseMidi();
+      Snd.play(soundKind(), base + mod(S.rootPc - base, 12), "chip");
+      break;
+    }
+    case "root": set({ rootPc: +v, voicing: -1 }); break;
+    case "spell": set({ spell: v }); break;
+    case "family": stopSeq(); set({ family: v, shapeIdx: 0 }); break;
+    case "scale": stopSeq(); set({ scale: v, shapeIdx: 0 }); break;
+    case "shapeMode": stopSeq(); set({ shapeMode: v, shapeIdx: 0 }); break;
+    case "shape": stopSeq(); set({ shapeIdx: +v }); break;
+    case "prev": case "next": stopSeq(); set({ shapeIdx: S.shapeIdx + (a === "next" ? 1 : -1) }); break;
+    case "pianoOct": set({ pianoOct: +v }); break;
+    case "pianoOne": set({ pianoOne: v === "1" }); break;
+    case "label": set({ label: v }); break;
+    case "chordLabel": set({ chordLabel: v }); break;
+    case "names": set({ names: v }); break;
+    case "orient": set({ orient: v }); break;
+    case "chord": set({ chord: v, voicing: -1, inversion: 0 }); break;
+    case "voicing": set({ voicing: +v }); setTimeout(strum, 30); break;
+    case "inversion": set({ inversion: +v }); setTimeout(strum, 30); break;
+    case "note": playPc(+v); break;
+    case "playScale": runSeq(scaleSequence(), b, $("#sc-board"), () => scGeo, 300); break;
+    case "strum": strum(); break;
+    case "arp": runSeq(chordNotes(), b, $("#ch-diagram"), () => chGeo, 320); break;
+  }
+});
+$("#menu").addEventListener("click", () => {
+  if (mobile()) $("#app").classList.toggle("drawer");
+  else set({ sideOpen: !S.sideOpen });
+});
+document.addEventListener("input", (e) => {
+  if (e.target.dataset.act !== "sustain") return;
+  S.sustain = +e.target.value;
+  Snd.setSustain(S.sustain);
+  $("#o-sustain").textContent = $("#v-sound").textContent = fmtSec(S.sustain);
+  save();
+});
+document.addEventListener("change", (e) => {
+  const a = e.target.dataset.act;
+  if (a === "tuning") set({ tuning: { ...S.tuning, [S.inst]: +e.target.value }, voicing: -1 });
+  else if (["ghost", "colorDeg", "lefty"].includes(a)) set({ [a]: e.target.checked });
+  else if (a === "sustain") { // ao soltar o slider, toca uma nota para ouvir a nova duração
+    const base = baseMidi();
+    Snd.play(soundKind(), base + mod(S.rootPc - base, 12), "chip");
+  }
+});
+document.addEventListener("toggle", (e) => { // seções abertas/fechadas ficam salvas
+  const d = e.target;
+  if (!d.classList || !d.classList.contains("sec")) return;
+  const id = d.dataset.sec, closed = new Set(S.closed);
+  if (d.open) closed.delete(id); else closed.add(id);
+  if (closed.size !== S.closed.length) { S.closed = [...closed]; save(); }
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("input, select, textarea")) return;
+  if (S.tab === "scales" && S.shapeMode !== "all" && isFret() && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+    set({ shapeIdx: S.shapeIdx + (e.key === "ArrowRight" ? 1 : -1) });
+  }
+});
+
+bindTouch($("#sc-board"), () => scGeo, () => scModel);
+bindTouch($("#ch-diagram"), () => chGeo, () => chModel);
+let rzT = null;
+new ResizeObserver(() => {
+  cancelAnimationFrame(rzT);
+  rzT = requestAnimationFrame(() => { if (S.tab === "scales") drawScaleBoard(); else if (S.tab === "chords") drawChordDiagram(); });
+}).observe($("main"));
+document.addEventListener("visibilitychange", () => { if (document.hidden) { stopSeq(); Snd.stopAll(); } });
+
+window.Tuner.mount($("#tuner"));
+window.Metro.mount($("#metro"));
+fix();
+render();
+
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+})();

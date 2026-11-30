@@ -1,0 +1,50 @@
+# Scale Helper
+
+Ferramenta de estudo em web app (PWA): escalas, acordes, afinador e metrônomo para **violão, guitarra, ukulele, cavaquinho, baixo (4, 5 e 6 cordas), teclado e ocarina**. Instala no iPhone pelo Safari → Compartilhar → **Adicionar à Tela de Início**, abre em tela cheia e funciona offline (o afinador precisa do endereço https por causa do microfone).
+
+## Instrumentos e modelos
+Cada instrumento tem modelos com som próprio (seção Instrumento → Modelo; ao trocar, toca uma nota para ouvir):
+- **Violão:** clássico (nylon), flamenco, folk (aço), jumbo, 12 cordas
+- **Guitarra:** Strato (single-coil), Tele, Les Paul (humbucker), semi-acústica (jazz), com distorção
+- **Ukulele:** soprano, concerto, tenor · **Cavaquinho:** cavaquinho, banjo (cavaco-banjo)
+- **Baixo:** Jazz Bass, Precision, com palheta, slap, fretless, contrabaixo acústico
+- **Teclado:** piano de cauda, piano de armário, piano elétrico, órgão, cravo, sintetizador
+- **Ocarina:** alto, soprano (oitava acima) e baixo (oitava abaixo) em Dó, com o mesmo dedilhado
+
+As diferenças vêm da síntese: nas cordas mudam o brilho do ataque, o ponto onde a corda é tocada, quanto ela soa e o corpo (filtros); as guitarras simulam o captador e o amplificador (saturação + caixa); o 12 cordas toca cada nota em par (oitava nos graves) e o cravo junta a oitava; o piano elétrico usa FM, o órgão soma registros e o sintetizador é um dente de serra com filtro.
+
+## Escalas
+- O instrumento aparece à direita e as notas são marcadas com bolinhas que levam o nome da nota (ou o grau). A tônica fica em vermelho
+- **Tocar no instrumento faz o som daquela nota** (6ª corda, 3ª casa = Sol). Arrastar o dedo desliza pela corda ou faz um rasgueado. "Tocar escala" sobe e desce o desenho escolhido
+- Painel à esquerda com seções que abrem e fecham: instrumento e afinação, tom (com ♯/♭/auto), tipo de escala, escala, desenho e exibição
+- 45 escalas: maior (natural, harmônica, bebop), menor (natural, harmônica, melódica, húngara), pentatônicas (maior, menor, suspensa, Hirajoshi, In-Sen), blues (menor e maior), 7 modos gregos, diminutas (tom-semitom e semitom-tom), simétricas (tons inteiros, aumentada, cromática), modos da menor melódica e da menor harmônica, e outras (dupla harmônica, napolitanas, persa, bebop, enigmática)
+- Nome certo de cada nota: uma letra por grau (Fá maior tem Si♭; Sol♯ menor harmônica tem Fá♯♯)
+- **Desenhos:** *Posições* (uma por grau da escala, em janela de 4 casas — na pentatônica são as 5 caixas clássicas, na blues aparece a ♭5 dentro das caixas) e *3 notas por corda* (escalas de 7+ notas). O resto da escala pode aparecer esmaecido
+- Braço deitado ou em pé (automático conforme a tela), modo canhoto, cores por grau, nomes C D E ou Dó Ré Mi
+- **Duração do som** (seção "Som"): slider de 0,2 a 8 s que define por quanto tempo a corda, tecla ou ocarina continua soando depois do toque. Vale para tudo (escalas, acordes, afinador)
+
+## Ocarina
+- Ocarina de 12 furos em Dó (alto C), de Lá4 a Fá6. O desenho mostra o **dedilhado** da nota atual (tampado, aberto, meio furo; polegares e subfuros) e embaixo fica uma faixa de notas para tocar, com as notas da escala marcadas
+- Naturais pela tabela padrão (tudo tampado = Dó5, abrindo do mínimo direito até os polegares); sustenidos com meio furo no próximo furo; Si4 e Lá4 com os subfuros. Sustenidos e subfuros variam um pouco entre fabricantes
+- Nos acordes, a ocarina toca o arpejo e mostra o dedilhado de cada nota
+- A tabela fica em `theory.js` (`ocarinaFingering`), pronta para ligar a um controle depois
+
+## Acordes
+- 26 tipos (tríades, tétrades, com tensões) em qualquer tom, com cifra no estilo brasileiro (7M, °, m7(♭5), 7(9)…)
+- Diagrama com **numeração dos dedos** (1 indicador … 4 mínimo), pestana, cordas soltas (○) e abafadas (×), e nota/grau de cada corda
+- Várias formas pelo braço, encontradas por um buscador (janela de 4 casas, cordas abafadas só nas pontas, tônica no baixo no violão/baixo) e ordenadas por conforto
+- Tocar numa corda do diagrama faz o som dela; "Tocar acorde" faz o rasgueado e "Arpejo", uma corda de cada vez
+- No teclado: inversões e dedos da mão direita (1 = polegar)
+
+## Afinador
+- Cromático, pelo microfone, com o algoritmo YIN (erro menor que 1 cent nos testes, de B0 a C6)
+- Mostra a nota, os Hz, os cents num ponteiro e se precisa apertar ou afrouxar. No modo "Cordas", destaca a corda mais próxima do instrumento escolhido
+- Botões com a nota de referência de cada corda e calibração do Lá (415–466 Hz, padrão 440)
+
+## Metrônomo
+- 30–260 BPM (botões ±1/±5, controle deslizante e "bater o tempo"), com o nome do andamento
+- Compassos 2/4, 3/4, 4/4, 5/4, 6/8, 7/8, 9/8 e 12/8 (acentos nos grupos), subdivisões (colcheia, tercina, semicolcheia) e 3 sons
+- Bolinhas acendem a cada tempo; tocar numa bolinha silencia aquele tempo. Mantém a tela acesa enquanto toca. Barra de espaço liga/desliga
+
+## Arquivos
+`index.html` (visual), `app.js` (painel, escalas, acordes), `theory.js` (escalas, grafia das notas, desenhos e busca de acordes — roda também no Node para testes), `render.js` (desenho do braço, teclado e diagrama), `sound.js` (sons sintetizados: cordas por Karplus-Strong, piano por harmônicos, ocarina por tom quase puro com sopro e vibrato), `tuner.js` (afinador), `metro.js` (metrônomo), `sw.js` (offline — mude `CACHE` ao publicar mudanças), `manifest.webmanifest` + ícones (`icon.svg` é a fonte).

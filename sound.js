@@ -1,0 +1,322 @@
+// Sons sintetizados na hora (nada de arquivos de áudio). Cada modelo de instrumento tem seu timbre:
+// - cordas: Karplus-Strong (ruído num laço de atraso que vai perdendo os agudos, como uma corda pinçada).
+//   O brilho do ataque, o ponto onde a corda é tocada, quanto tempo ela soa e o "corpo" (filtros) mudam
+//   por modelo. Guitarras simulam o captador (posição na corda) e o amplificador (saturação + caixa).
+// - piano: soma de harmônicos que decaem (os agudos mais rápido), com pares de cordas levemente desafinados;
+// - piano elétrico: síntese FM (som de "tine"); órgão: registros somados; sintetizador: dente de serra com filtro;
+// - ocarina: tom quase puro com sopro e vibrato; metrônomo: estalos curtos.
+"use strict";
+window.Sound = (() => {
+  let ctx = null, out = null;
+  const chains = {}, cache = new Map(), voices = new Map();
+  let sustain = 2.5; // segundos que a nota continua soando (slider "Duração do som")
+
+  // peak: [freq, ganho dB, Q] (ressonância do corpo); pickup: posição do captador (fração da corda);
+  // drive: saturação do amplificador; cab: filtro da caixa; double: "12" (cordas em pares) ou "oct" (oitava junto)
+  const P = {
+    // violão
+    nylon:    { type: "pluck", bright: 0.35, pos: 0.2, t60: 3.0, lp: 3800, peak: [200, 4, 1.1] },
+    flamenco: { type: "pluck", bright: 0.62, pos: 0.14, t60: 1.7, lp: 5400, peak: [230, 3, 1.2], peak2: [2500, 2, 1] },
+    folk:     { type: "pluck", bright: 0.8, pos: 0.14, t60: 4.0, lp: 7500, peak: [180, 3, 1], peak2: [2800, 2, 1] },
+    jumbo:    { type: "pluck", bright: 0.72, pos: 0.16, t60: 4.6, lp: 6200, peak: [105, 6, 0.9], peak2: [2400, 1.5, 1] },
+    doze:     { type: "pluck", bright: 0.8, pos: 0.14, t60: 4.0, lp: 7800, peak: [170, 3, 1], peak2: [3200, 2, 1], double: "12", gain: 0.8 },
+    // guitarra
+    strat:    { type: "pluck", bright: 0.9, pos: 0.13, t60: 5.0, lp: 6000, pickup: 0.11, peak: [3000, 4, 1.4], gain: 0.9 },
+    tele:     { type: "pluck", bright: 1.0, pos: 0.1, t60: 4.5, lp: 7500, pickup: 0.06, peak: [4000, 5, 1.8], gain: 0.85 },
+    lespaul:  { type: "pluck", bright: 0.8, pos: 0.15, t60: 6.0, lp: 3200, lpQ: 1.2, pickup: 0.2, peak: [260, 3, 1], drive: 1.8, cab: 4500 },
+    semi:     { type: "pluck", bright: 0.45, pos: 0.22, t60: 4.0, lp: 1900, pickup: 0.25, peak: [180, 3, 1] },
+    drive:    { type: "pluck", bright: 0.9, pos: 0.12, t60: 7.0, lp: 5000, pickup: 0.12, peak: [700, 4, 1], drive: 14, cab: 3600, gain: 0.4 },
+    // ukulele / cavaquinho
+    soprano:  { type: "pluck", bright: 0.6, pos: 0.2, t60: 1.0, lp: 5500, peak: [420, 3, 1.2] },
+    concert:  { type: "pluck", bright: 0.58, pos: 0.2, t60: 1.3, lp: 5200, peak: [330, 3, 1.1] },
+    tenor:    { type: "pluck", bright: 0.55, pos: 0.2, t60: 1.8, lp: 5000, peak: [250, 4, 1] },
+    cavaco:   { type: "pluck", bright: 0.85, pos: 0.12, t60: 1.3, lp: 7500, peak: [380, 2, 1.2] },
+    banjo:    { type: "pluck", bright: 1.0, pos: 0.08, t60: 0.75, lp: 8500, peak: [1200, 7, 1.5], gain: 0.8 },
+    // baixo
+    jazzbass: { type: "pluck", bright: 0.45, pos: 0.2, t60: 3.0, lp: 2600, pickup: 0.12, peak: [800, 3, 1] },
+    pbass:    { type: "pluck", bright: 0.35, pos: 0.25, t60: 2.6, lp: 1700, pickup: 0.2, peak: [100, 5, 1] },
+    palheta:  { type: "pluck", bright: 0.8, pos: 0.1, t60: 3.0, lp: 3500, pickup: 0.1, peak: [1200, 4, 1.2] },
+    slap:     { type: "pluck", bright: 1.0, pos: 0.05, t60: 2.0, lp: 6000, pickup: 0.08, peak: [2500, 6, 1], peak2: [80, 4, 1], gain: 0.85 },
+    fretless: { type: "pluck", bright: 0.4, pos: 0.2, t60: 4.0, lp: 900, lpQ: 4.5, pickup: 0.14 },
+    upright:  { type: "pluck", bright: 0.3, pos: 0.3, t60: 1.4, lp: 1200, peak: [90, 6, 1] },
+    // teclado
+    grand:    { type: "piano", detune: 0.0007, bright: 2600, B: 0.0003, decay: 1 },
+    armario:  { type: "piano", detune: 0.0016, bright: 1800, B: 0.0005, decay: 1.35, lp: 6000 },
+    epiano:   { type: "epiano", lp: 7000, gain: 0.9 },
+    organ:    { type: "organ", lp: 6000, gain: 0.45 },
+    harpsi:   { type: "pluck", bright: 1.0, pos: 0.07, t60: 2.5, lp: 9000, peak: [2000, 3, 1], double: "oct", gain: 0.8 },
+    synth:    { type: "synth", lp: 9000, gain: 0.5 },
+    // ocarina
+    ocAlto:    { type: "ocarina", air: 0.12, h2: 0.06, h3: 0.035, gain: 0.5 },
+    ocSoprano: { type: "ocarina", air: 0.09, h2: 0.09, h3: 0.05, gain: 0.45 },
+    ocBass:    { type: "ocarina", air: 0.18, h2: 0.04, h3: 0.02, gain: 0.55 },
+  };
+  const preset = (kind) => P[kind] || P.nylon;
+  const freq = (midi, a4 = 440) => a4 * Math.pow(2, (midi - 69) / 12);
+
+  function init() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.ratio.value = 4;
+      out = ctx.createGain(); out.gain.value = 0.8;
+      out.connect(comp); comp.connect(ctx.destination);
+    }
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
+    return ctx;
+  }
+  // iOS só libera o áudio depois de um toque: toca um silêncio no primeiro toque
+  function unlock() {
+    if (!init()) return;
+    const b = ctx.createBuffer(1, 1, ctx.sampleRate), s = ctx.createBufferSource();
+    s.buffer = b; s.connect(ctx.destination); s.start();
+  }
+
+  // filtros do "corpo"/captador → amplificador (se houver) → volume
+  function chain(kind) {
+    if (chains[kind]) return chains[kind];
+    const p = preset(kind);
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass"; lp.frequency.value = p.lp || 9000; lp.Q.value = p.lpQ || 0.5;
+    let last = lp;
+    for (const pk of [p.peak, p.peak2]) {
+      if (!pk) continue;
+      const f = ctx.createBiquadFilter();
+      f.type = "peaking"; f.frequency.value = pk[0]; f.gain.value = pk[1]; f.Q.value = pk[2];
+      last.connect(f); last = f;
+    }
+    if (p.drive) {
+      const sh = ctx.createWaveShaper(), n = 2048, curve = new Float32Array(n), k = p.drive;
+      for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; curve[i] = Math.tanh(k * x) / Math.tanh(k); }
+      sh.curve = curve; sh.oversample = "2x";
+      const cab = ctx.createBiquadFilter();
+      cab.type = "lowpass"; cab.frequency.value = p.cab || 5000; cab.Q.value = 0.8;
+      last.connect(sh); sh.connect(cab); last = cab;
+    }
+    const trim = ctx.createGain();
+    trim.gain.value = p.gain || 1;
+    last.connect(trim); trim.connect(out);
+    return (chains[kind] = lp);
+  }
+
+  function pluckData(sr, f, p, dur, t60) {
+    const Pn = Math.max(2, Math.floor(sr / f - 0.5));
+    const rate = f / (sr / (Pn + 0.5)); // corrige a afinação do laço de tamanho inteiro
+    const len = Math.floor(sr * dur), data = new Float32Array(len), d = new Float32Array(Pn);
+    let lp = 0;
+    for (let i = 0; i < Pn; i++) { lp += p.bright * (Math.random() * 2 - 1 - lp); d[i] = lp; }
+    const q = Math.max(1, Math.round(Pn * p.pos)), e = d.slice(); // posição do dedo/palheta na corda
+    let mean = 0;
+    for (let i = 0; i < Pn; i++) { d[i] = e[i] - 0.95 * e[(i - q + Pn) % Pn]; mean += d[i]; }
+    mean /= Pn;
+    for (let i = 0; i < Pn; i++) d[i] -= mean;
+    const rho = Math.pow(0.001, 1 / (f * t60));
+    let j = 0;
+    for (let i = 0; i < len; i++) {
+      const k = j + 1 === Pn ? 0 : j + 1, y = d[j];
+      data[i] = y; d[j] = rho * 0.5 * (y + d[k]); j = k;
+    }
+    if (p.pickup) { // captador magnético: "ouve" a corda num ponto, o que cancela alguns harmônicos
+      const dd = Math.max(1, Math.round(Pn * p.pickup));
+      for (let i = len - 1; i >= dd; i--) data[i] -= data[i - dd];
+    }
+    return { data, rate };
+  }
+
+  // dur: tamanho do som; slow > 1 faz os harmônicos morrerem mais devagar (nota segurada)
+  function pianoData(sr, f, dur, slow, p) {
+    const len = Math.floor(sr * dur), data = new Float32Array(len);
+    for (let k = 1; k <= 16; k++) {
+      const fk = k * f * Math.sqrt(1 + p.B * k * k);
+      if (fk > sr * 0.42) break;
+      const amp = Math.pow(k, -1.1) * Math.exp(-(k - 1) * f / p.bright);
+      const d1 = (1.1 + 0.4 * k) * Math.pow(f / 261.6, 0.55) * p.decay / slow, d2 = d1 * 0.16;
+      for (const det of [-p.detune, p.detune]) {
+        const w = 2 * Math.PI * fk * (1 + det) / sr, c = Math.cos(w), s = Math.sin(w);
+        let re = Math.cos(k), im = Math.sin(k), a1 = amp * 0.3, a2 = amp * 0.2;
+        const e1 = Math.exp(-d1 / sr), e2 = Math.exp(-d2 / sr);
+        for (let i = 0; i < len; i++) {
+          data[i] += (a1 + a2) * im;
+          const r2 = re * c - im * s; im = re * s + im * c; re = r2;
+          a1 *= e1; a2 *= e2;
+        }
+      }
+    }
+    let lp = 0; // martelo: ruído curtinho
+    const hn = Math.floor(sr * 0.012);
+    for (let i = 0; i < hn; i++) { lp += 0.3 * (Math.random() * 2 - 1 - lp); data[i] += lp * 0.25 * (1 - i / hn); }
+    return { data, rate: 1 };
+  }
+
+  // piano elétrico (tipo Rhodes): FM com índice que cai rápido + "tine" agudo no ataque
+  function epianoData(sr, f, dur, slow) {
+    const len = Math.floor(sr * dur), data = new Float32Array(len), w = 2 * Math.PI * f;
+    const tine = f * 14 < sr * 0.4, dec = (0.5 + f / 1400) / slow;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr, I = 1.8 * Math.exp(-t * 2.5) + 0.25;
+      const env = Math.exp(-t * dec) * Math.min(1, t / 0.003);
+      let y = Math.sin(w * t + I * Math.sin(w * t));
+      if (tine) y += 0.12 * Math.sin(w * 14.02 * t) * Math.exp(-t * 30);
+      data[i] = env * y;
+    }
+    return { data, rate: 1 };
+  }
+
+  // órgão: registros (16', 8', 4', 2 2/3', 2', 1 1/3'), som constante, "clique" da tecla e leve vibrato.
+  // Um ciclo da forma de onda vai numa tabela (bem mais rápido que somar senos a cada amostra).
+  function organData(sr, f, dur) {
+    const len = Math.floor(sr * dur), data = new Float32Array(len);
+    const bars = [[1, 0.5], [2, 1], [4, 0.55], [6, 0.35], [8, 0.25], [12, 0.15]]; // em múltiplos de f/2
+    const N = 4096, tab = new Float32Array(N + 1);
+    for (const [r, a] of bars) if ((f / 2) * r < sr * 0.45) for (let i = 0; i <= N; i++) tab[i] += a * Math.sin(2 * Math.PI * r * i / N);
+    let ph = 0;
+    const inc = (f / 2) * N / sr;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      ph += inc * (1 + 0.0025 * Math.sin(2 * Math.PI * 6.5 * t));
+      if (ph >= N) ph -= N;
+      const k = ph | 0, fr = ph - k;
+      data[i] = (tab[k] + (tab[k + 1] - tab[k]) * fr) * Math.min(1, t / 0.008) * (1 + 0.06 * Math.sin(2 * Math.PI * 5.8 * t));
+    }
+    for (let i = 0; i < Math.floor(sr * 0.005); i++) data[i] += (Math.random() * 2 - 1) * 0.3 * (1 - i / (sr * 0.005));
+    return { data, rate: 1 };
+  }
+
+  // sintetizador: dois dentes de serra levemente desafinados passando por um filtro que vai fechando
+  function synthData(sr, f, dur) {
+    const len = Math.floor(sr * dur), data = new Float32Array(len);
+    const H = Math.max(1, Math.min(24, Math.floor(sr * 0.45 / f)));
+    for (const det of [-0.004, 0.004]) {
+      for (let k = 1; k <= H; k++) {
+        const w = 2 * Math.PI * f * k * (1 + det) / sr, c = Math.cos(w), s = Math.sin(w);
+        let re = 1, im = 0, g = 0;
+        for (let i = 0; i < len; i++) {
+          if ((i & 127) === 0) { const fc = 600 + 4500 * Math.exp(-(i / sr) * 3); g = (1 / k) / Math.sqrt(1 + Math.pow((k * f) / fc, 4)); }
+          data[i] += g * im;
+          const r2 = re * c - im * s; im = re * s + im * c; re = r2;
+        }
+      }
+    }
+    for (let i = 0; i < len; i++) { const t = i / sr; data[i] *= Math.min(1, t / 0.01) * (0.7 + 0.3 * Math.exp(-t * 4)); }
+    return { data, rate: 1 };
+  }
+
+  // ocarina: tom quase puro (poucos harmônicos), ataque de sopro, vibrato que entra devagar e ar
+  function ocarinaData(sr, f, dur, p) {
+    const len = Math.floor(sr * dur), data = new Float32Array(len);
+    let ph = 0, lp = 0;
+    const att = 0.04 * sr;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const vib = 1 + 0.0035 * Math.min(1, Math.max(0, (t - 0.25) / 0.4)) * Math.sin(2 * Math.PI * 5.2 * t);
+      ph += 2 * Math.PI * f * vib / sr;
+      const env = i < att ? (i / att) * (1.1 - 0.1 * i / att) : 1;
+      lp += 0.08 * (Math.random() * 2 - 1 - lp);
+      const air = lp * (i < att * 2 ? p.air * 5 : p.air);
+      data[i] = env * (Math.sin(ph) + p.h2 * Math.sin(2 * ph) + p.h3 * Math.sin(3 * ph) + air);
+    }
+    return { data, rate: 1 };
+  }
+
+  function finish(o, sr) {
+    const d = o.data;
+    let peak = 0;
+    for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; }
+    const g = peak ? 0.55 / peak : 1, att = Math.floor(sr * 0.002), rel = Math.floor(sr * 0.08);
+    for (let i = 0; i < d.length; i++) {
+      let e = g;
+      if (i < att) e *= i / att;
+      if (i > d.length - rel) e *= (d.length - i) / rel;
+      d[i] *= e;
+    }
+    const buf = ctx.createBuffer(1, d.length, sr);
+    buf.getChannelData(0).set(d);
+    return { buf, rate: o.rate };
+  }
+
+  // o som é gerado com o tamanho da duração escolhida; para durações longas a corda/piano
+  // perde energia mais devagar, para soar até o fim em vez de só ficar em silêncio
+  const durKey = () => Math.round((sustain + 0.3) * 10) / 10;
+  function buffer(kind, midi) {
+    const dur = durKey(), key = kind + midi + "@" + dur;
+    let b = cache.get(key);
+    if (!b) {
+      const sr = ctx.sampleRate, f = freq(midi), p = preset(kind), slow = Math.max(1, sustain / 2.5);
+      const o = p.type === "piano" ? pianoData(sr, f, dur, slow, p)
+        : p.type === "epiano" ? epianoData(sr, f, dur, slow)
+        : p.type === "organ" ? organData(sr, f, dur)
+        : p.type === "synth" ? synthData(sr, f, dur)
+        : p.type === "ocarina" ? ocarinaData(sr, f, dur, p)
+        : pluckData(sr, f, p, dur, Math.max(p.t60, sustain * 1.2));
+      b = finish(o, sr);
+      cache.set(key, b);
+      if (cache.size > 90) cache.delete(cache.keys().next().value); // não acumular memória
+    }
+    return b;
+  }
+  function setSustain(sec) { sustain = Math.max(0.2, Math.min(8, sec)); }
+
+  function startSrc(kind, midi, t, gain, rateMul) {
+    const b = buffer(kind, midi);
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = b.buf; src.playbackRate.value = b.rate * rateMul; g.gain.value = gain;
+    src.connect(g); g.connect(chain(kind)); src.start(t);
+    g.gain.setValueAtTime(gain, t + sustain); // solta a nota ao fim da duração escolhida
+    g.gain.setTargetAtTime(0, t + sustain, 0.06);
+    src.stop(t + sustain + 0.4);
+    return { src, g };
+  }
+
+  // voice: uma corda/tecla só toca uma nota por vez (tocar de novo corta a anterior)
+  function play(kind, midi, voice, delay = 0, gain = 1) {
+    if (!init()) return;
+    const t = ctx.currentTime + 0.005 + delay, p = preset(kind);
+    const old = voice && voices.get(voice);
+    if (old) for (const v of old) { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.012); try { v.src.stop(t + 0.12); } catch (e) {} }
+    const srcs = [startSrc(kind, midi, t, gain, 1)];
+    // violão de 12 cordas: graves com corda uma oitava acima, agudos com corda dobrada; cravo: oitava junto
+    if (p.double === "12") srcs.push(startSrc(kind, midi < 55 ? midi + 12 : midi, t + 0.012, gain * 0.55, 1.003));
+    if (p.double === "oct" && midi + 12 <= 108) srcs.push(startSrc(kind, midi + 12, t, gain * 0.4, 1));
+    if (voice) {
+      voices.set(voice, srcs);
+      srcs[0].src.onended = () => { if (voices.get(voice) === srcs) voices.delete(voice); };
+    }
+  }
+  function stopAll() {
+    if (!ctx) return;
+    for (const list of voices.values()) for (const v of list) {
+      v.g.gain.cancelScheduledValues(ctx.currentTime);
+      v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+      try { v.src.stop(ctx.currentTime + 0.15); } catch (e) {}
+    }
+    voices.clear();
+  }
+  // gera os sons de antemão (aos poucos, para não travar)
+  function warm(kind, midis) {
+    if (!ctx) return;
+    const dur = durKey();
+    const list = midis.filter((m) => !cache.has(kind + m + "@" + dur));
+    const step = () => { const m = list.shift(); if (m === undefined) return; buffer(kind, m); setTimeout(step, 15); };
+    setTimeout(step, 50);
+  }
+
+  // metrônomo: estalo agendado em `time` (relógio do áudio)
+  function click(time, level, type) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    // level: 2 = 1º tempo, 1 = início de grupo, 0 = tempo comum, -1 = subdivisão
+    const f = [760, 1050, 1320, 1760][level + 1], v = [0.3, 0.65, 0.8, 1][level + 1];
+    o.type = type === "beep" ? "square" : "sine";
+    o.frequency.setValueAtTime(type === "wood" ? f * 0.7 : f, time);
+    if (type === "wood") o.frequency.exponentialRampToValueAtTime(f * 0.45, time + 0.03);
+    const len = type === "beep" ? 0.07 : 0.035;
+    g.gain.setValueAtTime(0, time);
+    g.gain.linearRampToValueAtTime(v * (type === "beep" ? 0.35 : 0.9), time + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0008, time + len);
+    o.connect(g); g.connect(out);
+    o.start(time); o.stop(time + len + 0.02);
+  }
+
+  return { init, unlock, play, stopAll, warm, click, freq, setSustain, has: (k) => !!P[k], get ctx() { return ctx; } };
+})();
