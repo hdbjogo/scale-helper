@@ -23,6 +23,7 @@
   --wk: #ffffff; --wk-line: #c9ced9; --bk: #1f232d; --key-down: #cfdcff;
   --shadow: 0 1px 2px rgba(20, 30, 60, .06), 0 6px 22px rgba(20, 30, 60, .07);
   --oc-body: #d98c62; --oc-edge: #8f4f2e; --oc-hole: #fbf3ea;
+  --dr-shell: #8a2f2f; --dr-head: #f4efe4; --dr-metal: #9aa0aa; --dr-cym: #d8b25c; --dr-cym-in: #c99d40; --dr-cym-edge: #9b7425;
   --side-w: 312px;
 }
 @media (prefers-color-scheme: dark) {
@@ -266,6 +267,58 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .mt-flash i { display: block; height: 100%; width: 0; background: var(--accent); }
 .mt-grid { display: grid; gap: 12px; }
 
+/* ---------- bateria ---------- */
+.drums { gap: 12px; }
+.dr-views { width: 100%; max-width: 560px; flex: none; }
+.dr-pane { width: 100%; max-width: 720px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.dr-pane[hidden] { display: none; }
+.dr-pane .card { max-width: 720px; }
+.dr-center { text-align: center; }
+.dr-kit { padding: 8px; }
+.dk { display: block; width: 100%; max-height: calc(100dvh - 260px); touch-action: manipulation; }
+.dk [data-p] { cursor: pointer; }
+.dk-shell { fill: var(--dr-shell); }
+.dk-head { fill: var(--dr-head); stroke: rgba(0,0,0,.12); stroke-width: 1; }
+.dk-rim { fill: var(--dr-shell); stroke: var(--dr-metal); stroke-width: 4; }
+.dk-pedal { fill: var(--dr-metal); }
+.dk-cym { fill: var(--dr-cym); stroke: var(--dr-cym-edge); stroke-width: 2; opacity: .93; }
+.dk-cym.in { fill: var(--dr-cym-in); }
+.dk-bolt { fill: var(--dr-cym-edge); pointer-events: none; }
+.dk-lbl { fill: #2b2116; font-size: 17px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+.dk-head + .dk-lbl, .dk-g[data-g="tom1"] .dk-lbl, .dk-g[data-g="tom2"] .dk-lbl, .dk-g[data-g="floor"] .dk-lbl { fill: #3a3a3a; }
+.dk-small { fill: #4a3b28; font-size: 12.5px; font-weight: 600; text-anchor: middle; pointer-events: none; }
+.dk-small.dk-on { fill: #fff; }
+.dk-g[data-g="snare"] .dk-small { fill: #fff; }
+.dk-key, .dk-keyi { fill: #6b5a43; font-size: 12px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+@media (hover: none) { .dk-key, .dk-keyi { display: none; } }
+.dk-g { transform-box: fill-box; transform-origin: center; }
+.dk-g.hit { animation: dkhit .22s ease-out; }
+@keyframes dkhit { 0% { transform: scale(1); filter: brightness(1); } 30% { transform: scale(.94); filter: brightness(1.25); } 100% { transform: scale(1); filter: brightness(1); } }
+.dr-transport { gap: 12px; }
+.dr-opts { justify-content: flex-start; gap: 10px 22px; }
+.dr-opts .switch { gap: 10px; }
+.dr-gridwrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.dr-grid { display: grid; gap: 4px 2px; align-items: center; min-width: min-content; }
+.dr-gap { width: 5px; }
+.dr-lbl { text-align: left; font-size: 12.5px; font-weight: 650; padding: 4px 6px 4px 0; white-space: nowrap; color: var(--ink); }
+.dr-lbl:hover { color: var(--accent); }
+.dr-num { font-size: 11px; color: var(--muted); text-align: left; font-weight: 700; }
+.dr-cell { height: 30px; border-radius: 6px; background: var(--chip); position: relative; min-width: 0; width: 100%; }
+.dr-cell.beat { background: var(--chip-hover); }
+.dr-cell.v1 { background: var(--dot); }
+.dr-cell.v2 { background: var(--root); }
+.dr-cell.v3::after { content: ""; position: absolute; inset: 0; margin: auto; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); opacity: .7; }
+.dr-cell.now { outline: 2px solid var(--ink); outline-offset: 1px; }
+.dr-stick { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px 0; }
+.dr-tok { display: flex; flex-direction: column; align-items: center; min-width: 38px; padding: 2px 6px 6px; border-radius: 10px; background: var(--chip); transition: background .08s; }
+.dr-tok.sep { margin-left: 10px; }
+.dr-tok b { font-size: 22px; line-height: 1.1; letter-spacing: .02em; }
+.dr-tok.dd b { font-size: 16px; padding-top: 4px; }
+.dr-tok i { font-style: normal; height: 16px; font-size: 18px; line-height: 16px; color: var(--root); font-weight: 800; }
+.dr-grace { font-size: 11px; color: var(--muted); margin-right: 1px; vertical-align: super; }
+.dr-tok.now { background: var(--accent); color: var(--accent-ink); }
+.dr-tok.now .dr-grace, .dr-tok.now i { color: inherit; }
+
 /* ---------- celular ---------- */
 @media (max-width: 760px) {
   .topbar { padding: 6px 8px; }
@@ -286,6 +339,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
   .voicings { width: auto; display: flex; overflow-x: auto; overflow-y: hidden; flex: none; padding-bottom: 4px; }
   .vthumb { flex: none; width: 74px; }
   .mt-bpm .val { font-size: 60px; min-width: 120px; }
+  .drums { padding-left: 10px; padding-right: 10px; }
+  .drums .card { padding: 12px; }
+  .dr-lbl { font-size: 11.5px; padding-right: 4px; }
+  .dr-cell { height: 26px; border-radius: 5px; }
 }
 </style>
 </head>
@@ -298,6 +355,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
       <button class="tab" role="tab" data-act="tab" data-v="scales"><svg viewBox="0 0 24 24"><circle cx="6" cy="17" r="2.5"/><circle cx="12" cy="11" r="2.5"/><circle cx="18" cy="6" r="2.5"/></svg>Escalas</button>
       <button class="tab" role="tab" data-act="tab" data-v="chords"><svg viewBox="0 0 24 24"><path d="M6 3v18M10 3v18M14 3v18M18 3v18M4 3h16M4 8h16M4 13h16"/><circle cx="14" cy="10.5" r="1.6" fill="currentColor"/></svg>Acordes</button>
       <button class="tab" role="tab" data-act="tab" data-v="tuner"><svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-6"/></svg>Afinador</button>
+      <button class="tab" role="tab" data-act="tab" data-v="drums"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="9" rx="8" ry="3.2"/><path d="M4 9v6c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2V9"/><path d="M15 2l-3 6M20 3l-6 5"/></svg>Bateria</button>
       <button class="tab" role="tab" data-act="tab" data-v="metro"><svg viewBox="0 0 24 24"><path d="M9 3h6l4 18H5z"/><path d="M12 16l5-9"/></svg>Metrônomo</button>
     </nav>
     <div class="spacer"></div>
@@ -346,6 +404,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
       </section>
 
       <section class="view" data-view="tuner"><div class="tuner" id="tuner"></div></section>
+      <section class="view" data-view="drums"><div class="metro drums" id="drums"></div></section>
       <section class="view" data-view="metro"><div class="metro" id="metro"></div></section>
     </main>
   </div>
@@ -355,6 +414,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 <script src="render.js"></script>
 <script src="tuner.js"></script>
 <script src="metro.js"></script>
+<script src="drums.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

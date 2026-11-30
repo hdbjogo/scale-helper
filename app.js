@@ -109,7 +109,7 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e
 
 function fix() {
   if (!INSTR[S.inst]) S.inst = "violao";
-  if (!["scales", "chords", "tuner", "metro"].includes(S.tab)) S.tab = "scales";
+  if (!["scales", "chords", "tuner", "metro", "drums"].includes(S.tab)) S.tab = "scales";
   const fam = T.FAMILIES.find((f) => f.id === S.family) || T.FAMILIES[0];
   S.family = fam.id;
   if (!fam.scales.some((s) => s.id === S.scale)) S.scale = fam.scales[0].id;
@@ -599,6 +599,7 @@ function render() {
   else if (S.tab === "chords") renderChords();
   if (S.tab === "tuner") window.Tuner.show(tunerInfo()); else window.Tuner.hide();
   if (S.tab === "metro") window.Metro.show();
+  if (S.tab === "drums") window.Drums.show(); else window.Drums.hide();
 }
 function tunerInfo() {
   return { inst: S.inst, kind: soundKind(), name: INSTR[S.inst].short, notes: isFret() ? tuningNotes() : null, label: (midi) => midiLabel(midi), solfa: solfa() };
@@ -711,6 +712,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { sto
 
 window.Tuner.mount($("#tuner"));
 window.Metro.mount($("#metro"));
+window.Drums.mount($("#drums"));
 fix();
 render();
 

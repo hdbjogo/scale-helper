@@ -318,5 +318,127 @@ window.Sound = (() => {
     o.start(time); o.stop(time + len + 0.02);
   }
 
-  return { init, unlock, play, stopAll, warm, click, freq, setSustain, has: (k) => !!P[k], get ctx() { return ctx; } };
+  // ======================= bateria =======================
+  // Cada peça é sintetizada uma vez: tambores = seno com a afinação caindo + ruído filtrado;
+  // pratos = vários osciladores "metálicos" (frequências fora de série harmônica) + ruído agudo.
+  function biquad(d, sr, type, f0, Q) { // filtro (receitas RBJ), no próprio array
+    const w = 2 * Math.PI * f0 / sr, cw = Math.cos(w), al = Math.sin(w) / (2 * Q);
+    let b0, b1, b2;
+    if (type === "lp") { b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = b0; }
+    else if (type === "hp") { b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = b0; }
+    else { b0 = al; b1 = 0; b2 = -al; }
+    const a0 = 1 + al, a1 = -2 * cw, a2 = 1 - al;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < d.length; i++) {
+      const x = d[i], y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+      x2 = x1; x1 = x; y2 = y1; y1 = y; d[i] = y;
+    }
+    return d;
+  }
+  const noiseArr = (n) => { const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return d; };
+  const METAL = [205.3, 304.4, 369.6, 522.7, 540, 800]; // razões "metálicas" (estilo bateria eletrônica clássica)
+  function metal(sr, len, mul) {
+    const d = new Float32Array(len);
+    for (const f of METAL) { const p = sr / (f * mul); for (let i = 0; i < len; i++) d[i] += (i % p) < p / 2 ? 1 : -1; }
+    return d;
+  }
+  function drumData(name, sr) {
+    const L = (s) => Math.floor(sr * s);
+    let d;
+    if (name === "kick") {
+      d = new Float32Array(L(0.5));
+      let ph = 0;
+      const click = biquad(noiseArr(L(0.01)), sr, "lp", 3000, 0.7);
+      for (let i = 0; i < d.length; i++) {
+        const t = i / sr;
+        ph += 2 * Math.PI * (48 + 110 * Math.exp(-t * 32)) / sr;
+        d[i] = Math.sin(ph) * Math.exp(-t * 7) + (i < click.length ? click[i] * 0.35 * (1 - i / click.length) : 0);
+      }
+    } else if (name === "snare") {
+      d = biquad(noiseArr(L(0.32)), sr, "hp", 1200, 0.7);
+      for (let i = 0; i < d.length; i++) {
+        const t = i / sr;
+        d[i] = d[i] * 0.75 * Math.exp(-t * 15) + 0.5 * Math.sin(2 * Math.PI * 185 * t) * Math.exp(-t * 22) + 0.28 * Math.sin(2 * Math.PI * 330 * t) * Math.exp(-t * 28);
+      }
+    } else if (name === "rim") { // aro (cross-stick): estalo de madeira
+      d = biquad(noiseArr(L(0.12)), sr, "bp", 2400, 3);
+      for (let i = 0; i < d.length; i++) {
+        const t = i / sr;
+        d[i] = d[i] * 1.6 * Math.exp(-t * 70) + 0.5 * Math.sin(2 * Math.PI * 1650 * t) * Math.exp(-t * 55) + 0.45 * Math.sin(2 * Math.PI * 440 * t) * Math.exp(-t * 45);
+      }
+    } else if (name === "hhc" || name === "hho" || name === "hhp") {
+      const len = name === "hho" ? 0.9 : name === "hhc" ? 0.16 : 0.1, dec = name === "hho" ? 4.5 : name === "hhc" ? 55 : 80;
+      d = biquad(biquad(metal(sr, L(len), 1.9), sr, "hp", 7000, 0.7), sr, "bp", 10000, 0.8);
+      const nz = biquad(noiseArr(d.length), sr, "hp", 8000, 0.7);
+      for (let i = 0; i < d.length; i++) d[i] = (d[i] + nz[i] * 0.4) * Math.exp(-(i / sr) * dec);
+    } else if (name === "tom1" || name === "tom2" || name === "floor") {
+      const f0 = { tom1: 200, tom2: 150, floor: 98 }[name], dec = { tom1: 7, tom2: 6, floor: 4.5 }[name];
+      d = new Float32Array(L(0.8));
+      let ph = 0;
+      const nz = biquad(noiseArr(L(0.03)), sr, "bp", f0 * 6, 1);
+      for (let i = 0; i < d.length; i++) {
+        const t = i / sr;
+        ph += 2 * Math.PI * f0 * (1 + 0.45 * Math.exp(-t * 18)) / sr;
+        d[i] = Math.sin(ph) * Math.exp(-t * dec) + (i < nz.length ? nz[i] * 0.5 * (1 - i / nz.length) : 0);
+      }
+    } else if (name === "crash") {
+      d = biquad(metal(sr, L(2.6), 3.1), sr, "hp", 4000, 0.7);
+      const nz = biquad(noiseArr(d.length), sr, "hp", 3500, 0.7);
+      for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (d[i] * 0.35 + nz[i]) * Math.exp(-t * 1.6) * Math.min(1, t / 0.002); }
+    } else if (name === "ride" || name === "bell") {
+      const bell = name === "bell";
+      const parts = bell ? [[740, 1], [1110, 0.7], [1550, 0.5], [2230, 0.35], [3010, 0.2]] : [[3150, 0.5], [3720, 0.45], [4480, 0.4], [5230, 0.3], [6310, 0.25], [520, 0.15]];
+      d = new Float32Array(L(bell ? 1.8 : 2.2));
+      const nz = biquad(noiseArr(d.length), sr, "hp", 6000, 0.7);
+      for (let i = 0; i < d.length; i++) {
+        const t = i / sr;
+        let y = 0;
+        for (const [f, a] of parts) y += a * Math.sin(2 * Math.PI * f * t);
+        d[i] = y * Math.exp(-t * (bell ? 2.2 : 1.7)) + nz[i] * (bell ? 0.15 : 0.35) * Math.exp(-t * 9);
+      }
+    } else return null;
+    return d;
+  }
+  const DRUM_LEVEL = { kick: 1, snare: 0.85, rim: 0.6, hhc: 0.42, hho: 0.42, hhp: 0.32, tom1: 0.8, tom2: 0.8, floor: 0.85, crash: 0.5, ride: 0.42, bell: 0.5 };
+  const drumCache = {};
+  let drumBus = null, hhOpen = null;
+  function drumBuffer(name) {
+    if (drumCache[name]) return drumCache[name];
+    const sr = ctx.sampleRate, d = drumData(name, sr);
+    if (!d) return null;
+    let peak = 0;
+    for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
+    const g = peak ? (0.7 * DRUM_LEVEL[name]) / peak : 1, rel = Math.floor(sr * 0.02);
+    for (let i = 0; i < d.length; i++) d[i] *= g * (i > d.length - rel ? (d.length - i) / rel : 1);
+    const buf = ctx.createBuffer(1, d.length, sr);
+    buf.getChannelData(0).set(d);
+    return (drumCache[name] = buf);
+  }
+  // toca uma peça; when = tempo do relógio do áudio (0 = agora); pan: -1 esquerda … 1 direita
+  function drum(name, when = 0, gain = 1, pan = 0) {
+    if (!init()) return;
+    if (!drumBus) { drumBus = ctx.createGain(); drumBus.gain.value = 0.9; drumBus.connect(out); }
+    const buf = drumBuffer(name);
+    if (!buf) return;
+    const t = Math.max(when, ctx.currentTime + 0.003);
+    if ((name === "hhc" || name === "hhp") && hhOpen) { // chimbal fechando corta o aberto
+      hhOpen.g.gain.setTargetAtTime(0, t, 0.015); try { hhOpen.src.stop(t + 0.1); } catch (e) {}
+      hhOpen = null;
+    }
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf; g.gain.value = gain;
+    src.connect(g);
+    if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(drumBus); }
+    else g.connect(drumBus);
+    src.start(t);
+    if (name === "hho") hhOpen = { src, g };
+  }
+  function warmDrums(names) {
+    if (!ctx) return;
+    const list = names.filter((n) => !drumCache[n]);
+    const step = () => { const n = list.shift(); if (n === undefined) return; drumBuffer(n); setTimeout(step, 10); };
+    setTimeout(step, 30);
+  }
+
+  return { init, unlock, play, stopAll, warm, click, freq, setSustain, drum, warmDrums, has: (k) => !!P[k], get ctx() { return ctx; } };
 })();

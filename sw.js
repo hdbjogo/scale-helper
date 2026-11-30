@@ -1,7 +1,7 @@
 // Offline: guarda os arquivos do app. Abre do cache na hora e atualiza por trás quando há internet
 // (a versão nova aparece na próxima vez que abrir). Mude CACHE ao publicar mudanças.
-const CACHE = "scale-helper-v7";
-const FILES = ["./", "index.html", "app.js", "theory.js", "sound.js", "render.js", "tuner.js", "metro.js",
+const CACHE = "scale-helper-v8";
+const FILES = ["./", "index.html", "app.js", "theory.js", "sound.js", "render.js", "tuner.js", "metro.js", "drums.js",
                "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {

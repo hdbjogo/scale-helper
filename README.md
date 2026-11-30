@@ -2,7 +2,7 @@
 
 **Abrir:** https://hdbjogo.github.io/scale-helper/
 
-Ferramenta de estudo em web app (PWA): escalas, acordes, afinador e metrônomo para **violão, guitarra, ukulele, cavaquinho, baixo (4, 5 e 6 cordas), teclado e ocarina**. Instala no iPhone pelo Safari → Compartilhar → **Adicionar à Tela de Início**, abre em tela cheia e funciona offline (o afinador precisa do endereço https por causa do microfone).
+Ferramenta de estudo em web app (PWA): escalas, acordes, bateria, afinador e metrônomo para **violão, guitarra, ukulele, cavaquinho, baixo (4, 5 e 6 cordas), teclado e ocarina**. Instala no iPhone pelo Safari → Compartilhar → **Adicionar à Tela de Início**, abre em tela cheia e funciona offline (o afinador precisa do endereço https por causa do microfone).
 
 ## Instrumentos e modelos
 Cada instrumento tem modelos com som próprio (seção Instrumento → Modelo; ao trocar, toca uma nota para ouvir):
@@ -38,6 +38,12 @@ As diferenças vêm da síntese: nas cordas mudam o brilho do ataque, o ponto on
 - Tocar numa corda do diagrama faz o som dela; "Tocar acorde" faz o rasgueado e "Arpejo", uma corda de cada vez
 - No teclado: inversões e dedos da mão direita (1 = polegar)
 
+## Bateria
+- **Kit:** bateria vista de cima para tocar com o dedo (bumbo, caixa e aro, chimbal fechado/aberto/pé, 2 tons, surdo, ataque, condução e cúpula). No computador, cada peça tem uma tecla (Z bumbo, X caixa, A chimbal…). Sons sintetizados (tambores com afinação que cai + ruído; pratos com osciladores metálicos); o chimbal fechando corta o aberto
+- **Levadas:** grade de passos (sequenciador) com 11 estilos: rock, pop/balada, disco, funk, shuffle, jazz (swing), reggae, valsa, bossa nova, samba e baião. Toque nas casas para editar (normal → acento → fantasma → vazia); as edições ficam salvas e "Restaurar original" desfaz. Andamento próprio por levada e clique opcional. Os ritmos brasileiros são versões simplificadas para estudo
+- **Rudimentos:** 15 rudimentos (toque simples, duplo e triplo, paradiddles, rufos de 5, 6 e 9, flam, flam tap, swiss army triplet, pataflafla, drag…) com a ordem das mãos (D/E), acentos e notas de enfeite; a nota tocada acende, a mão direita soa à direita e a esquerda à esquerda. Opção de acelerar sozinho (+4 BPM a cada 4 voltas)
+- A levada continua tocando ao trocar de aba: dá para estudar escalas em cima dela
+
 ## Afinador
 - Cromático, pelo microfone, com o algoritmo YIN (erro menor que 1 cent nos testes, de B0 a C6)
 - Mostra a nota, os Hz, os cents num ponteiro e se precisa apertar ou afrouxar. No modo "Cordas", destaca a corda mais próxima do instrumento escolhido
@@ -49,4 +55,4 @@ As diferenças vêm da síntese: nas cordas mudam o brilho do ataque, o ponto on
 - Bolinhas acendem a cada tempo; tocar numa bolinha silencia aquele tempo. Mantém a tela acesa enquanto toca. Barra de espaço liga/desliga
 
 ## Arquivos
-`index.html` (visual), `app.js` (painel, escalas, acordes), `theory.js` (escalas, grafia das notas, desenhos e busca de acordes — roda também no Node para testes), `render.js` (desenho do braço, teclado e diagrama), `sound.js` (sons sintetizados: cordas por Karplus-Strong, piano por harmônicos, ocarina por tom quase puro com sopro e vibrato), `tuner.js` (afinador), `metro.js` (metrônomo), `sw.js` (offline — mude `CACHE` ao publicar mudanças), `manifest.webmanifest` + ícones (`icon.svg` é a fonte).
+`index.html` (visual), `app.js` (painel, escalas, acordes), `theory.js` (escalas, grafia das notas, desenhos e busca de acordes — roda também no Node para testes), `render.js` (desenho do braço, teclado e diagrama), `sound.js` (sons sintetizados: cordas por Karplus-Strong, piano por harmônicos, ocarina por tom quase puro com sopro e vibrato), `tuner.js` (afinador), `metro.js` (metrônomo), `drums.js` (bateria: kit, levadas e rudimentos), `sw.js` (offline — mude `CACHE` ao publicar mudanças), `manifest.webmanifest` + ícones (`icon.svg` é a fonte).
