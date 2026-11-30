@@ -284,6 +284,29 @@ window.Sound = (() => {
       srcs[0].src.onended = () => { if (voices.get(voice) === srcs) voices.delete(voice); };
     }
   }
+  // harmônica natural: a corda vibra em partes iguais (ponto de toque no meio do laço = só
+  // harmônicos ímpares do novo modo), som mais puro e "de sino" que a nota presa; midi pode ser fracionário
+  function harmonic(kind, midi, voice) {
+    if (!init()) return;
+    const p = preset(kind);
+    if (p.type !== "pluck") { play(kind, Math.round(midi), voice); return; }
+    const dur = durKey(), key = kind + "~h" + midi.toFixed(3) + "@" + dur;
+    let b = cache.get(key);
+    if (!b) {
+      const hp = { ...p, bright: Math.min(p.bright, 0.16), pos: 0.5, pickup: 0 };
+      b = finish(pluckData(ctx.sampleRate, freq(midi), hp, dur, Math.max(p.t60 * 1.4, sustain * 1.2)), ctx.sampleRate);
+      cache.set(key, b);
+      if (cache.size > 90) cache.delete(cache.keys().next().value);
+    }
+    const t = ctx.currentTime + 0.005;
+    const old = voice && voices.get(voice);
+    if (old) for (const v of old) { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.012); try { v.src.stop(t + 0.12); } catch (e) {} }
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = b.buf; src.playbackRate.value = b.rate; g.gain.value = 0.8;
+    src.connect(g); g.connect(chain(kind)); src.start(t);
+    g.gain.setValueAtTime(0.8, t + sustain); g.gain.setTargetAtTime(0, t + sustain, 0.06); src.stop(t + sustain + 0.4);
+    if (voice) voices.set(voice, [{ src, g }]);
+  }
   function stopAll() {
     if (!ctx) return;
     for (const list of voices.values()) for (const v of list) {
@@ -440,5 +463,5 @@ window.Sound = (() => {
     setTimeout(step, 30);
   }
 
-  return { init, unlock, play, stopAll, warm, click, freq, setSustain, drum, warmDrums, has: (k) => !!P[k], get ctx() { return ctx; } };
+  return { init, unlock, play, harmonic, stopAll, warm, click, freq, setSustain, drum, warmDrums, has: (k) => !!P[k], get ctx() { return ctx; } };
 })();

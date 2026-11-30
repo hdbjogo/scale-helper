@@ -64,6 +64,12 @@ window.Render = (() => {
       const [x, y] = P(cellU(f), numV);
       out.push(`<text class="fnum${single.includes(f) || dbl.includes(f) ? " in" : ""}" x="${f1(x)}" y="${f1(y)}" dy=".35em">${f}</text>`);
     }
+    // harmônicas naturais: losango sobre o traste, em cada corda
+    const hs = Math.max(3.5, Math.min(gap * 0.17, 6.5));
+    if (o.harm) for (const f of o.harm) if (f <= F) for (let s = 0; s < n; s++) {
+      const [x, y] = P(fu[f], strV(s));
+      out.push(`<g transform="translate(${f1(x)} ${f1(y)})"><g class="harm" data-k="h${s}:${f}"><path d="M0 ${-hs}L${hs} 0L0 ${hs}L${-hs} 0Z"/></g></g>`);
+    }
     const marks = o.marks || [];
     const taken = new Set(marks.map(([k]) => k));
     if (o.openNames) for (let s = 0; s < n; s++) {
@@ -76,7 +82,8 @@ window.Render = (() => {
       const [x, y] = P(cellU(f), strV(s));
       out.push(ball(x, y, r, m));
     }
-    const geo = { kind: "fret", W, H, n, F, fu, nutU, endU, c0, gap, vertical, lefty, r, tuning, pos: (s, f) => P(cellU(f), strV(s)) };
+    const geo = { kind: "fret", W, H, n, F, fu, nutU, endU, c0, gap, vertical, lefty, r, tuning, harm: o.harm && o.harm.filter((f) => f <= F),
+      pos: (s, f) => P(cellU(f), strV(s)), wire: (s, f) => P(fu[f], strV(s)) };
     return { svg: `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${out.join("")}<g class="fx"></g></svg>`, geo };
   }
 
@@ -86,6 +93,11 @@ window.Render = (() => {
     if (v < g.c0 - g.gap * 0.4 || v > g.c0 + g.gap * (g.n + 0.4) || u > g.endU + 4) return null;
     const idx = Math.max(0, Math.min(g.n - 1, Math.floor((v - g.c0) / g.gap)));
     const s = g.vertical ? idx : g.n - 1 - idx;
+    // bem em cima de um traste com harmônica → toca a harmônica
+    if (g.harm) for (const hf of g.harm) {
+      const tol = Math.min(9, 0.24 * Math.min(g.fu[hf] - g.fu[hf - 1], (g.fu[hf + 1] || g.endU + 20) - g.fu[hf]));
+      if (Math.abs(u - g.fu[hf]) <= tol) return { s, f: hf, harm: true, midi: g.tuning[s], key: `h${s}:${hf}`, voice: "s" + s };
+    }
     let f = 0;
     if (u >= g.nutU) { f = g.fu.findIndex((p, i) => i > 0 && u < p); if (f < 0) f = g.F; }
     return { s, f, midi: g.tuning[s] + f, key: s + ":" + f, voice: "s" + s };

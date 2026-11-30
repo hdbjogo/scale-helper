@@ -24,6 +24,7 @@
   --shadow: 0 1px 2px rgba(20, 30, 60, .06), 0 6px 22px rgba(20, 30, 60, .07);
   --oc-body: #d98c62; --oc-edge: #8f4f2e; --oc-hole: #fbf3ea;
   --dr-shell: #8a2f2f; --dr-head: #f4efe4; --dr-metal: #9aa0aa; --dr-cym: #d8b25c; --dr-cym-in: #c99d40; --dr-cym-edge: #9b7425;
+  --harm: #7fd6c9;
   --side-w: 312px;
 }
 @media (prefers-color-scheme: dark) {
@@ -173,7 +174,11 @@ select { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid 
 .ball.root circle { stroke: rgba(255,255,255,.75); stroke-width: 2; }
 .ball { transform-box: fill-box; transform-origin: center; }
 .ball.hit { animation: pop .45s ease-out; opacity: 1; }
-.ball.tmp circle { fill: var(--muted) !important; }
+.ball.tmp circle { fill: var(--muted); }
+.harm path { fill: rgba(255,255,255,.12); stroke: var(--harm); stroke-width: 1.6; }
+.harm { transform-box: fill-box; transform-origin: center; pointer-events: none; }
+.harm.hit { animation: pop .45s ease-out; }
+.harm.hit path { fill: var(--harm); }
 .ball.tmp { animation: fade .9s ease-out forwards; }
 @keyframes pop { 0% { transform: scale(1); } 25% { transform: scale(1.35); } 100% { transform: scale(1); } }
 @keyframes fade { 0% { transform: scale(1.25); opacity: .95; } 60% { opacity: .9; } 100% { transform: scale(1); opacity: 0; } }

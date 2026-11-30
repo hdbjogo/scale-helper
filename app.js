@@ -91,7 +91,7 @@ const DEF = {
   tab: "scales", inst: "violao", tuning: { violao: 0, guitarra: 0, ukulele: 0, cavaquinho: 0, baixo: 0 },
   model: { violao: "nylon", guitarra: "strat", ukulele: "soprano", cavaquinho: "cavaco", baixo: "jazzbass", piano: "grand", ocarina: "ocAlto" },
   rootPc: 9, spell: "auto", family: "penta", scale: "pentaMinor", shapeMode: "pos", shapeIdx: 0, shapeSel: [0], ghost: true,
-  label: "note", names: "letters", colorDeg: false, orient: "auto", lefty: false,
+  label: "note", names: "letters", colorDeg: false, orient: "auto", lefty: false, harm: true,
   pianoOct: 2, pianoOne: false, sideOpen: true, closed: [],
   chord: "M", voicing: -1, chordLabel: "finger", inversion: 0, sustain: 2.5,
 };
@@ -268,7 +268,11 @@ function renderSide() {
   h += `<div class="lbl">Nomes das notas</div>` + seg("names", [["letters", "C D E F G A B"], ["solfa", "Dó Ré Mi"]], S.names);
   h += sw("colorDeg", "Cores por grau", S.colorDeg);
   if (isFret()) {
-    if (S.tab === "scales") h += `<div class="lbl">Braço</div>` + seg("orient", [["auto", "Automático"], ["horizontal", "Deitado"], ["vertical", "Em pé"]], S.orient);
+    if (S.tab === "scales") {
+      h += `<div class="lbl">Braço</div>` + seg("orient", [["auto", "Automático"], ["horizontal", "Deitado"], ["vertical", "Em pé"]], S.orient);
+      h += sw("harm", "Harmônicas naturais (◇ nos trastes)", S.harm);
+      if (S.harm) h += `<p class="hint">Toque bem em cima de um traste com ◇ para ouvir a harmônica: encoste o dedo de leve na corda sobre o traste, sem apertar. Casa 12 = oitava, 7 e 19 = oitava + quinta, 5 = duas oitavas, 4/9/16 = duas oitavas + terça, 3 = duas oitavas + quinta.</p>`;
+    }
     h += sw("lefty", "Canhoto", S.lefty);
   }
   $("#s-view").innerHTML = h;
@@ -351,6 +355,7 @@ function drawScaleBoard() {
   }
   marks.sort((a, b) => b[1].ghost - a[1].ghost);
   const r = R.fretboard({ W, H, tuning: tun, frets: F, vertical: isVertical(W, H), lefty: S.lefty, marks, bass: S.inst === "baixo",
+    harm: S.harm ? Object.keys(HARM).map(Number) : null,
     openNames: tun.map((t) => pcLabel(mod(t, 12), m)) });
   el.innerHTML = r.svg; scGeo = r.geo;
 }
@@ -500,9 +505,22 @@ function strum() {
 }
 
 // ======================= tocar / animar =======================
+// harmônicas naturais: traste → em quantas partes a corda vibra (a nota sobe 12·log2(n) semitons)
+const HARM = { 12: 2, 7: 3, 19: 3, 5: 4, 4: 5, 9: 5, 16: 5, 3: 6 };
+const harmMidi = (open, fret) => open + 12 * Math.log2(HARM[fret]);
 function flash(el, geo, q, m) {
   const svg = el.querySelector("svg");
   if (!svg) return;
+  if (q.harm) { // harmônica: acende o losango e mostra a nota que soa
+    const d = svg.querySelector(`.harm[data-k="${q.key}"]`);
+    if (d) { d.classList.remove("hit"); void d.getBBox(); d.classList.add("hit"); }
+    const [x, y] = geo.wire(q.s, q.f);
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.innerHTML = R.ball(x, y, geo.r * 0.9, { fill: "var(--harm)", text: pcLabel(mod(Math.round(harmMidi(q.midi, q.f)), 12), m), key: "tmp", cls: "tmp" });
+    svg.querySelector(".fx").appendChild(g);
+    setTimeout(() => g.remove(), 950);
+    return;
+  }
   const ball = svg.querySelector(`.ball[data-k="${q.key}"]`);
   if (ball) { ball.classList.remove("hit"); void ball.getBBox(); ball.classList.add("hit"); }
   if (geo && geo.kind === "ocarina") ocShow(svg, q.midi);
@@ -580,7 +598,11 @@ function bindTouch(el, getGeo, getModel) {
     const rc = svg.getBoundingClientRect();
     return R.hit(getGeo(), e.clientX - rc.left, e.clientY - rc.top);
   };
-  const hitIt = (h) => { Snd.play(soundKind(), h.midi, isOcarina() ? "oc" : h.voice); flash(el, getGeo(), h, getModel()); }; // ocarina: uma nota por vez
+  const hitIt = (h) => { // ocarina: uma nota por vez; traste com ◇: harmônica
+    if (h.harm) Snd.harmonic(soundKind(), harmMidi(h.midi, h.f), h.voice);
+    else Snd.play(soundKind(), h.midi, isOcarina() ? "oc" : h.voice);
+    flash(el, getGeo(), h, getModel());
+  };
   el.addEventListener("pointerdown", (e) => {
     Snd.unlock();
     const h = at(e);
@@ -674,7 +696,7 @@ document.addEventListener("input", (e) => {
 document.addEventListener("change", (e) => {
   const a = e.target.dataset.act;
   if (a === "tuning") set({ tuning: { ...S.tuning, [S.inst]: +e.target.value }, voicing: -1 });
-  else if (["ghost", "colorDeg", "lefty"].includes(a)) set({ [a]: e.target.checked });
+  else if (["ghost", "colorDeg", "lefty", "harm"].includes(a)) set({ [a]: e.target.checked });
   else if (a === "sustain") { // ao soltar o slider, toca uma nota para ouvir a nova duração
     const base = baseMidi();
     Snd.play(soundKind(), base + mod(S.rootPc - base, 12), "chip");

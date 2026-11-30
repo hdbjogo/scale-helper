@@ -1,5 +1,5 @@
 // Offline: guarda os arquivos do app para abrir sem internet. Mude CACHE ao publicar mudanças.
-const CACHE = "scale-helper-v10";
+const CACHE = "scale-helper-v11";
 const FILES = ["./", "index.html", "app.js", "theory.js", "sound.js", "render.js", "tuner.js", "metro.js", "drums.js",
                "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 

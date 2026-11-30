@@ -17,6 +17,7 @@ As diferenças vêm da síntese: nas cordas mudam o brilho do ataque, o ponto on
 
 ## Escalas
 - O instrumento aparece à direita e as notas são marcadas com bolinhas que levam o nome da nota (ou o grau). A tônica fica em vermelho
+- **Harmônicas naturais:** losangos ◇ sobre os trastes 3, 4, 5, 7, 9, 12, 16 e 19; tocar no traste faz o som da harmônica daquela corda (dá para esconder em Exibição)
 - **Tocar no instrumento faz o som daquela nota** (6ª corda, 3ª casa = Sol). Arrastar o dedo desliza pela corda ou faz um rasgueado. "Tocar escala" sobe e desce o desenho escolhido
 - Painel à esquerda com seções que abrem e fecham: instrumento e afinação, tom (com ♯/♭/auto), tipo de escala, escala, desenho e exibição
 - 45 escalas: maior (natural, harmônica, bebop), menor (natural, harmônica, melódica, húngara), pentatônicas (maior, menor, suspensa, Hirajoshi, In-Sen), blues (menor e maior), 7 modos gregos, diminutas (tom-semitom e semitom-tom), simétricas (tons inteiros, aumentada, cromática), modos da menor melódica e da menor harmônica, e outras (dupla harmônica, napolitanas, persa, bebop, enigmática)
