@@ -849,6 +849,38 @@ function rotate() {
   set({ orient: scGeo && scGeo.vertical ? "horizontal" : "vertical" });
   el.classList.remove("turn"); void el.offsetWidth; el.classList.add("turn");
 }
+// ---------- arrastar para abrir/fechar o menu ----------
+// Arrastar para a direita (em qualquer lugar, não precisa ser da borda: a borda é o "voltar" do celular)
+// abre o painel; para a esquerda, fecha. Fora do instrumento/bateria (lá arrastar toca notas) e de faixas
+// que rolam para o lado (notas, formas, sequenciador, teclado).
+let swp = null;
+const noSwipe = (el) => {
+  if (el.closest("input, select, textarea, .board, .diagram, .dk")) return true;
+  for (let n = el; n && n !== document.body; n = n.parentElement) {
+    if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
+  }
+  return false;
+};
+const sideIsOpen = () => mobile() ? $("#app").classList.contains("drawer") : S.sideOpen;
+document.addEventListener("touchstart", (e) => {
+  swp = null;
+  if (e.touches.length !== 1 || isFull() || $("#app").classList.contains("no-side")) return;
+  const t = e.touches[0], inSide = !!e.target.closest(".side");
+  if (!inSide && !e.target.closest(".scrim") && noSwipe(e.target)) return;
+  swp = { x: t.clientX, y: t.clientY, t: Date.now(), inSide };
+}, { passive: true });
+document.addEventListener("touchend", (e) => {
+  if (!swp || e.changedTouches.length !== 1) return;
+  const t = e.changedTouches[0], dx = t.clientX - swp.x, dy = t.clientY - swp.y, s0 = swp;
+  swp = null;
+  if (Date.now() - s0.t > 700 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  const open = dx > 0;
+  if (open === sideIsOpen() || (open && s0.inSide)) return;
+  if (mobile()) $("#app").classList.toggle("drawer", open);
+  else set({ sideOpen: open });
+}, { passive: true });
+document.addEventListener("touchcancel", () => { swp = null; }, { passive: true });
+
 // ---------- tela cheia + tela sempre acesa ----------
 // Esconde barra de cima, abas e painel (fica só a escala). Onde o navegador deixa, também pede a tela
 // cheia de verdade (some a barra do navegador/sistema). Enquanto estiver assim, pede para a tela não apagar.
