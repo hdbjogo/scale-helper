@@ -96,6 +96,8 @@ const DEF = {
   chord: "M", voicing: -1, chordLabel: "finger", inversion: 0, sustain: 2.5,
   fretsShown: {}, // por instrumento: até qual casa o braço mostra (sem valor = automático)
 };
+// celular (tela de toque pequena): ao abrir, o braço sempre começa no automático, que no celular em pé fica em pé
+const phone = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
 let S = load();
 function load() {
   const s = JSON.parse(JSON.stringify(DEF));
@@ -103,6 +105,7 @@ function load() {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
     Object.assign(s, saved);
     if (!saved.shapeSel && saved.shapeIdx != null) s.shapeSel = [saved.shapeIdx]; // versão antiga: uma posição só
+    if (phone) s.orient = "auto"; // girar (⟳) vale só até fechar o app
   } catch (e) {}
   return s;
 }
@@ -172,7 +175,8 @@ const mark = (n, ghost, key, text) => ({ fill: fillFor(n), text: text != null ? 
 function rootTitle(m) { return `<span class="key">${esc(nameOf(m.notes[0]))}</span>`; }
 const selText = () => S.shapeSel.map((i) => i + 1).join("+");
 const fmtSec = (x) => x.toFixed(1).replace(".", ",") + " s";
-function isVertical(W, H) { return S.orient === "vertical" || (S.orient === "auto" && H > W * 1.15); }
+// automático: em pé quando o espaço é mais alto que largo (no celular, basta não estar deitado)
+function isVertical(W, H) { return S.orient === "vertical" || (S.orient === "auto" && H > W * (phone ? 0.8 : 1.15)); }
 
 // ======================= painel lateral =======================
 const chip = (act, v, label, on, extra = "") => `<button class="chip${extra}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${label}</button>`;
@@ -882,7 +886,7 @@ document.addEventListener("touchend", (e) => {
 document.addEventListener("touchcancel", () => { swp = null; }, { passive: true });
 
 // ---------- tela cheia + tela sempre acesa ----------
-// Esconde barra de cima, abas e painel (fica só a escala). Onde o navegador deixa, também pede a tela
+// Esconde barra de cima, abas e painel (fica só a escala ou o acorde). Onde o navegador deixa, também pede a tela
 // cheia de verdade (some a barra do navegador/sistema). Enquanto estiver assim, pede para a tela não apagar.
 let wake = null;
 const isFull = () => $("#app").classList.contains("full");
@@ -898,9 +902,10 @@ function setFull(on) {
   if (on === isFull()) return;
   $("#app").classList.toggle("full", on);
   $("#app").classList.remove("drawer");
-  const b = $("#sc-full");
-  b.setAttribute("aria-label", on ? "Sair da tela cheia" : "Tela cheia");
-  b.title = on ? "Sair da tela cheia (tecla F ou Esc)" : "Tela cheia, com a tela sempre acesa (tecla F)";
+  document.querySelectorAll(".fullbtn").forEach((b) => {
+    b.setAttribute("aria-label", on ? "Sair da tela cheia" : "Tela cheia");
+    b.title = on ? "Sair da tela cheia (tecla F ou Esc)" : "Tela cheia, com a tela sempre acesa (tecla F)";
+  });
   keepAwake(on);
   const d = document, fsEl = d.fullscreenElement || d.webkitFullscreenElement;
   if (on && !fsEl) {
@@ -911,7 +916,7 @@ function setFull(on) {
     if (ex) try { const p = ex.call(d); if (p && p.catch) p.catch(() => {}); } catch (err) {}
   }
 }
-function toggleFull() { if (S.tab === "scales" || isFull()) setFull(!isFull()); }
+function toggleFull() { if (S.tab === "scales" || S.tab === "chords" || isFull()) setFull(!isFull()); }
 // saiu da tela cheia pelo sistema (Esc, gesto de voltar): sai do modo também
 for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => {
   if (!(document.fullscreenElement || document.webkitFullscreenElement)) setFull(false);
