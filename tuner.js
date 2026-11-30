@@ -49,6 +49,8 @@ window.Tuner = (() => {
       </div>
       <p class="err" id="tn-err" hidden></p>`;
     root.querySelector("#tn-go").addEventListener("click", () => (stream ? stop() : start()));
+    // tela cheia (sem o botão do microfone): tocar no mostrador liga o microfone
+    root.querySelector(".tn-main").addEventListener("click", () => { if (!stream && document.getElementById("app").classList.contains("full")) start(); });
     root.querySelector("#tn-down").addEventListener("click", () => setA4(st.a4 - 1));
     root.querySelector("#tn-up").addEventListener("click", () => setA4(st.a4 + 1));
     root.querySelector("#tn-mode").addEventListener("click", (e) => {
@@ -198,7 +200,7 @@ window.Tuner = (() => {
     const gauge = root.querySelector("#tn-gauge");
     root.querySelectorAll(".tn-str").forEach((b) => b.classList.remove("near", "good"));
     if (!cur) {
-      noteEl.style.opacity = ".35"; hz.innerHTML = "&nbsp;"; msg.textContent = stream ? "Toque uma corda…" : "Ligue o microfone e toque uma corda";
+      noteEl.style.opacity = ".35"; hz.innerHTML = "&nbsp;"; msg.textContent = stream ? "Toque uma corda…" : document.getElementById("app").classList.contains("full") ? "Toque aqui para ligar o microfone" : "Ligue o microfone e toque uma corda";
       msg.className = "tn-msg"; needleTarget = 0; gauge.classList.remove("good");
       return;
     }
@@ -240,5 +242,5 @@ window.Tuner = (() => {
   }
   function hide() { if (visible) { visible = false; if (stream) stop(); } }
 
-  return { mount, show, hide };
+  return { mount, show, hide, listen: () => { if (!stream) start(); }, repaint: () => { if (root) paint(); } };
 })();

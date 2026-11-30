@@ -908,6 +908,8 @@ function setFull(on) {
     b.title = on ? `Sair da tela cheia (${k}Esc)` : `Tela cheia, com a tela sempre acesa (${k ? "tecla F" : "Esc sai"})`;
   });
   keepAwake(on);
+  if (on && S.tab === "tuner") window.Tuner.listen(); // sem o botão do microfone na tela cheia: já liga
+  if (S.tab === "tuner") window.Tuner.repaint(); // atualiza a mensagem
   const d = document, fsEl = d.fullscreenElement || d.webkitFullscreenElement;
   if (on && !fsEl) {
     const el = d.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;

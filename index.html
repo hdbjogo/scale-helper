@@ -81,6 +81,22 @@ svg text { font-family: inherit; }
 .vfull { position: absolute; z-index: 5; top: 10px; right: 12px; background: var(--chip); width: 40px; border-radius: 11px; }
 .vfull:hover { background: var(--chip-hover); }
 .app.full .vfull { top: calc(env(safe-area-inset-top) + 8px); right: calc(env(safe-area-inset-right) + 8px); }
+/* afinador em tela cheia: só o mostrador, grande */
+.app.full #tuner, .app.full #metro { justify-content: center; }
+.app.full #tuner > :not(.tn-main):not(.err) { display: none !important; }
+.app.full .tn-main { max-width: 900px; background: none; box-shadow: none; gap: 1.5vmin; cursor: pointer; }
+.app.full .tn-note { font-size: clamp(72px, 22vmin, 220px); min-height: 0; }
+.app.full .tn-note sub { font-size: .35em; }
+.app.full .tn-hz { font-size: clamp(14px, 3vmin, 22px); }
+.app.full .tn-gauge { max-width: min(92vw, 720px, 90vh); }
+.app.full .tn-msg { font-size: clamp(17px, 4vmin, 30px); }
+/* metrônomo em tela cheia: BPM (− +), bolinhas e iniciar/parar */
+.app.full #metro > .card { background: none; box-shadow: none; max-width: 900px; }
+.app.full #metro > .card:nth-child(3), .app.full #mt-range, .app.full #metro > .card:first-child > .row, .app.full #metro .hint { display: none !important; }
+.app.full #metro .mt-bpm .val { font-size: clamp(72px, 24vmin, 220px); min-width: 2.2em; }
+.app.full #metro .round { width: clamp(52px, 11vmin, 90px); height: clamp(52px, 11vmin, 90px); font-size: clamp(26px, 5vmin, 44px); }
+.app.full .mt-beat { width: clamp(34px, 8vmin, 64px); height: clamp(34px, 8vmin, 64px); }
+.app.full #metro .mt-flash { max-width: 600px; margin: 0 auto; }
 /* escalas em tela cheia: só o braço; o botão de sair fica flutuando no canto */
 .view[data-view="scales"] { position: relative; }
 .app.full .view[data-view="scales"] :is(.ttl, .notes, .bfoot, .tools > :not(.fullbtn)) { display: none !important; }
