@@ -21,6 +21,8 @@ window.Render = (() => {
   function fretboard(o) {
     const { W, H, tuning, frets: F, vertical, lefty } = o;
     const n = tuning.length;
+    // from: primeira casa mostrada (0 = desde a pestana, com as cordas soltas); a borda esquerda é o traste sw
+    const from = o.from > 1 ? o.from : 0, sw0 = from ? from - 1 : 0;
     const L = vertical ? H : W, A = vertical ? W : H;
     const numZ = 20, edge = 8;
     const a0 = vertical ? numZ : edge, a1 = A - (vertical ? edge : numZ);
@@ -30,10 +32,12 @@ window.Render = (() => {
     const nutU = r * 2 + 16, endU = L - 6;
     const w = [];
     let tot = 0;
-    for (let f = 1; f <= F; f++) { const x = 0.45 + 0.55 * Math.pow(2, -(f - 1) / 12); w.push(x); tot += x; }
-    const fu = [nutU];
-    for (let f = 1; f <= F; f++) fu.push(fu[f - 1] + (w[f - 1] / tot) * (endU - nutU));
+    for (let f = sw0 + 1; f <= F; f++) { const x = 0.45 + 0.55 * Math.pow(2, -(f - 1) / 12); w[f] = x; tot += x; }
+    const fu = [];
+    fu[sw0] = nutU;
+    for (let f = sw0 + 1; f <= F; f++) fu[f] = fu[f - 1] + (w[f] / tot) * (endU - nutU);
     r = Math.max(7, Math.min(r, (fu[F] - fu[F - 1]) * 0.45));
+    const first = Math.max(1, from); // primeira casa com número/marcação
     const cellU = (f) => (f === 0 ? nutU / 2 + 1 : (fu[f - 1] + fu[f]) / 2);
     const strV = (s) => c0 + gap * ((vertical ? s : n - 1 - s) + 0.5);
     const P = (u, v) => { let x = vertical ? v : u; const y = vertical ? u : v; if (lefty) x = W - x; return [x, y]; };
@@ -48,41 +52,44 @@ window.Render = (() => {
     const out = [rect(nutU, c0, endU, c1, "neck", 3)];
     const single = [3, 5, 7, 9, 15, 17, 19, 21], dbl = [12, 24], ir = Math.max(3, Math.min(gap * 0.15, 6));
     const k1 = Math.round(n * 0.25) || 1;
-    for (let f = 1; f <= F; f++) {
+    for (let f = first; f <= F; f++) {
       const pts = single.includes(f) ? [(c0 + c1) / 2] : dbl.includes(f) ? [c0 + gap * k1, c0 + gap * (n - k1)] : [];
       for (const v of pts) { const [x, y] = P(cellU(f), v); out.push(`<circle class="inlay" cx="${f1(x)}" cy="${f1(y)}" r="${f1(ir)}"/>`); }
     }
-    for (let f = 1; f <= F; f++) out.push(line(fu[f], c0, fu[f], c1, "fret"));
-    out.push(rect(nutU - 5, c0 - 1, nutU + 1, c1 + 1, "nut", 1));
+    for (let f = first; f <= F; f++) out.push(line(fu[f], c0, fu[f], c1, "fret"));
+    if (from) out.push(line(fu[sw0], c0, fu[sw0], c1, "fret")); // começa no meio do braço: só o traste, sem pestana
+    else out.push(rect(nutU - 5, c0 - 1, nutU + 1, c1 + 1, "nut", 1));
     const lo = Math.min(...tuning), hi = Math.max(...tuning);
     for (let s = 0; s < n; s++) {
       const sw = (0.8 + 2.3 * (hi - tuning[s]) / (hi - lo || 1)) * (o.bass ? 1.4 : 1);
       out.push(line(2, strV(s), endU, strV(s), "string", sw));
     }
     const numV = vertical ? c0 - numZ / 2 - 1 : c1 + numZ / 2 + 1;
-    for (let f = 1; f <= F; f++) {
+    for (let f = first; f <= F; f++) {
       const [x, y] = P(cellU(f), numV);
       out.push(`<text class="fnum${single.includes(f) || dbl.includes(f) ? " in" : ""}" x="${f1(x)}" y="${f1(y)}" dy=".35em">${f}</text>`);
     }
     // harmônicas naturais: losango sobre o traste, em cada corda
     const hs = Math.max(3.5, Math.min(gap * 0.17, 6.5));
-    if (o.harm) for (const f of o.harm) if (f <= F) for (let s = 0; s < n; s++) {
+    if (o.harm) for (const f of o.harm) if (f <= F && f >= sw0 + (from ? 0 : 1)) for (let s = 0; s < n; s++) {
       const [x, y] = P(fu[f], strV(s));
       out.push(`<g transform="translate(${f1(x)} ${f1(y)})"><g class="harm" data-k="h${s}:${f}"><path d="M0 ${-hs}L${hs} 0L0 ${hs}L${-hs} 0Z"/></g></g>`);
     }
     const marks = o.marks || [];
     const taken = new Set(marks.map(([k]) => k));
     if (o.openNames) for (let s = 0; s < n; s++) {
-      if (taken.has(s + ":0")) continue;
+      if (!from && taken.has(s + ":0")) continue;
       const [x, y] = P(cellU(0), strV(s));
       out.push(`<text class="oname" x="${f1(x)}" y="${f1(y)}" dy=".35em">${esc(o.openNames[s])}</text>`);
     }
     for (const [k, m] of marks) {
       const [s, f] = k.split(":").map(Number);
+      if (f > F || (from && f < from)) continue; // fora da janela
       const [x, y] = P(cellU(f), strV(s));
       out.push(ball(x, y, r, m));
     }
-    const geo = { kind: "fret", W, H, n, F, fu, nutU, endU, c0, gap, vertical, lefty, r, tuning, harm: o.harm && o.harm.filter((f) => f <= F),
+    const geo = { kind: "fret", W, H, n, F, from, sw0, fu, nutU, endU, c0, gap, vertical, lefty, r, tuning,
+      harm: o.harm && o.harm.filter((f) => f <= F && f >= sw0 + (from ? 0 : 1) && fu[f - 1] !== undefined),
       pos: (s, f) => P(cellU(f), strV(s)), wire: (s, f) => P(fu[f], strV(s)) };
     return { svg: `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${out.join("")}<g class="fx"></g></svg>`, geo };
   }
@@ -99,7 +106,8 @@ window.Render = (() => {
       if (Math.abs(u - g.fu[hf]) <= tol) return { s, f: hf, harm: true, midi: g.tuning[s], key: `h${s}:${hf}`, voice: "s" + s };
     }
     let f = 0;
-    if (u >= g.nutU) { f = g.fu.findIndex((p, i) => i > 0 && u < p); if (f < 0) f = g.F; }
+    if (u < g.nutU && g.from) return null; // à esquerda da janela: só os nomes das cordas
+    if (u >= g.nutU) { f = g.fu.findIndex((p, i) => i > g.sw0 && p !== undefined && u < p); if (f < 0) f = g.F; }
     return { s, f, midi: g.tuning[s] + f, key: s + ":" + f, voice: "s" + s };
   }
 

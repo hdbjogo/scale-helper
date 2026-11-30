@@ -317,7 +317,7 @@ function renderScales() {
   foot.innerHTML = isPiano()
     ? `<span>Oitavas</span>` + seg("pianoOct", [[1, "1"], [2, "2"], [3, "3"], [4, "4"]], S.pianoOct)
     : isFret() ? `<span>Casas</span>` + seg("fretsShown", [["auto", "Auto"], ...FRET_CHOICES.map((f) => [f, f])], fretLimit() || "auto")
-      + (fretLimit() ? "" : `<small>até a ${INSTR[S.inst].frets}ª, crescendo se precisar</small>`) : "";
+      + (fretLimit() ? "" : `<small>${S.shapeMode === "all" ? `até a ${INSTR[S.inst].frets}ª` : "região do desenho marcado, com 2 casas de folga"}</small>`) : "";
   drawScaleBoard();
 }
 
@@ -354,8 +354,15 @@ function drawScaleBoard() {
   const list = S.shapeMode === "all" ? [] : shapeList(S.shapeMode, m.scale);
   const shape = list.length > 0; // há posições marcadas: o que fica fora delas aparece esmaecido
   const inShape = shape && new Set(S.shapeSel.flatMap((i) => list[i].notes.concat(list[i].copy || []).map((q) => q.s + ":" + q.f)));
-  let F = fretLimit() || INSTR[S.inst].frets; // no automático, o braço cresce se algum desenho (ou sua cópia) passar do fim
-  if (!fretLimit()) for (const sh of list) F = Math.max(F, sh.maxF, sh.copy ? sh.maxF + 12 : 0);
+  // Casas: número escolhido = braço inteiro até ela; Auto com posições marcadas = só a região
+  // do(s) desenho(s) marcado(s), com 2 casas de folga de cada lado (perto da pestana, começa na casa 0)
+  let F = fretLimit() || INSTR[S.inst].frets, from = 0;
+  if (!fretLimit() && list.length) {
+    const sel = S.shapeSel.map((i) => list[i]);
+    const lo = Math.min(...sel.map((x) => x.minF)), hi = Math.max(...sel.map((x) => x.maxF));
+    from = lo - 2 <= 1 ? 0 : lo - 2;
+    F = Math.min(24, hi + 2);
+  }
   const marks = [];
   for (let s = 0; s < tun.length; s++) for (let f = 0; f <= F; f++) {
     const n = m.byPc.get(mod(tun[s] + f, 12));
@@ -365,7 +372,7 @@ function drawScaleBoard() {
     marks.push([key, mark(n, ghost, key)]);
   }
   marks.sort((a, b) => b[1].ghost - a[1].ghost);
-  const r = R.fretboard({ W, H, tuning: tun, frets: F, vertical: isVertical(W, H), lefty: S.lefty, marks, bass: S.inst === "baixo",
+  const r = R.fretboard({ W, H, tuning: tun, frets: F, from, vertical: isVertical(W, H), lefty: S.lefty, marks, bass: S.inst === "baixo",
     harm: S.harm ? Object.keys(HARM).map(Number) : null,
     openNames: tun.map((t) => pcLabel(mod(t, 12), m)) });
   el.innerHTML = r.svg; scGeo = r.geo;
