@@ -1,11 +1,11 @@
-// Offline: guarda os arquivos do app. Abre do cache na hora e atualiza por trás quando há internet
-// (a versão nova aparece na próxima vez que abrir). Mude CACHE ao publicar mudanças.
-const CACHE = "scale-helper-v9";
+// Offline: guarda os arquivos do app para abrir sem internet. Mude CACHE ao publicar mudanças.
+const CACHE = "scale-helper-v10";
 const FILES = ["./", "index.html", "app.js", "theory.js", "sound.js", "render.js", "tuner.js", "metro.js", "drums.js",
                "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
+  // cache: "reload" = pega do servidor, nunca do cache do navegador (senão podia guardar a versão velha)
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))));
   self.skipWaiting();
 });
 
@@ -14,11 +14,20 @@ self.addEventListener("activate", (e) => {
   self.clients.claim();
 });
 
+// Com internet busca sempre a versão nova (validando no servidor); sem internet (ou se demorar), usa a cópia guardada.
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(caches.open(CACHE).then(async (c) => {
-    const hit = await c.match(e.request, { ignoreSearch: true });
-    const net = fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
-    return hit || net;
-  }));
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
+    try {
+      const r = await Promise.race([
+        fetch(e.request, { cache: "no-cache" }),
+        new Promise((_, no) => setTimeout(() => no(new Error("lento")), 4000)),
+      ]);
+      if (r.ok) c.put(e.request, r.clone());
+      return r;
+    } catch {
+      return (await c.match(e.request, { ignoreSearch: true })) || Response.error();
+    }
+  })());
 });

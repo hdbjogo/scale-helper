@@ -723,5 +723,13 @@ window.Drums.mount($("#drums"));
 fix();
 render();
 
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+// versão nova: quando o service worker novo assume logo depois de abrir, recarrega uma vez para já mostrá-la
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  const had = !!navigator.serviceWorker.controller, t0 = Date.now();
+  let done = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (had && !done && Date.now() - t0 < 15000) { done = true; location.reload(); }
+  });
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 })();
