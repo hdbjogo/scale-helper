@@ -23,7 +23,7 @@ As diferenças vêm da síntese: nas cordas mudam o brilho do ataque, o ponto on
 - 45 escalas: maior (natural, harmônica, bebop), menor (natural, harmônica, melódica, húngara), pentatônicas (maior, menor, suspensa, Hirajoshi, In-Sen), blues (menor e maior), 7 modos gregos, diminutas (tom-semitom e semitom-tom), simétricas (tons inteiros, aumentada, cromática), modos da menor melódica e da menor harmônica, e outras (dupla harmônica, napolitanas, persa, bebop, enigmática)
 - Nome certo de cada nota: uma letra por grau (Fá maior tem Si♭; Sol♯ menor harmônica tem Fá♯♯)
 - **Desenhos:** *Posições* (uma por grau da escala, em janela de 4 casas — na pentatônica são as 5 caixas clássicas, na blues aparece a ♭5 dentro das caixas) e *3 notas por corda* (escalas de 7+ notas). Quando um desenho cabe também uma oitava acima, ele aparece marcado nos dois lugares ("casa 0/12", "casa 3/15"). Dá para marcar várias posições ao mesmo tempo (ou todas); o resto da escala pode aparecer esmaecido
-- **Mostrar até a casa** (seção Desenho): Auto, 12, 15, 17, 19, 21 ou 24, guardado por instrumento
+- **Tamanho do instrumento** numa barrinha embaixo à esquerda do braço: **Casas** (Auto, 12, 15, 17, 19, 21 ou 24, guardado por instrumento) ou, no teclado, **Oitavas** (1 a 4)
 - Braço deitado ou em pé (automático conforme a tela); o botão ⟳ ao lado das posições (ou a tecla R) gira o instrumento 90°; modo canhoto, cores por grau, nomes C D E ou Dó Ré Mi
 - **Duração do som** (seção "Som"): slider de 0,2 a 8 s que define por quanto tempo a corda, tecla ou ocarina continua soando depois do toque. Vale para tudo (escalas, acordes, afinador)
 

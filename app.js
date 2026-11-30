@@ -227,15 +227,12 @@ function renderSide() {
         <p class="hint">Furo preto = tampado, claro = aberto, metade preta = meio furo. Contorno tracejado = furo do polegar (por baixo). Os furinhos ao lado dos médios são os subfuros (Si e Lá graves). Sustenidos e subfuros podem variar um pouco conforme o fabricante.</p>`;
       $("#v-shape").textContent = "Dedilhado";
     } else if (isPiano()) {
-      h = `<div class="lbl">Teclado</div>` + seg("pianoOct", [[1, "1 oitava"], [2, "2"], [3, "3"], [4, "4"]], S.pianoOct);
-      h += `<div class="lbl">Mostrar</div>` + seg("pianoOne", [["0", "Todas as notas"], ["1", "Uma oitava"]], S.pianoOne ? "1" : "0");
+      h = `<div class="lbl">Mostrar</div>` + seg("pianoOne", [["0", "Todas as notas"], ["1", "Uma oitava"]], S.pianoOne ? "1" : "0");
       if (S.pianoOne) h += sw("ghost", "Mostrar o resto esmaecido", S.ghost);
       $("#v-shape").textContent = S.pianoOne ? "Uma oitava" : "Todas";
     } else {
       const n = sc.semis.length;
-      h = `<div class="lbl">Mostrar até a casa</div>` + seg("fretsShown", [["auto", "Auto"], ...FRET_CHOICES.map((f) => [f, f])], fretLimit() || "auto");
-      if (!fretLimit()) h += `<p class="hint">Auto: até a casa ${INSTR[S.inst].frets}, crescendo se um desenho precisar.</p>`;
-      h += `<div class="lbl">Desenho</div>` + seg("shapeMode", [["all", "Braço todo"], ["pos", "Posições"], ["nps", "3 por corda", n < 7]], S.shapeMode);
+      h = seg("shapeMode", [["all", "Braço todo"], ["pos", "Posições"], ["nps", "3 por corda", n < 7]], S.shapeMode);
       if (S.shapeMode !== "all") {
         const list = shapeList(S.shapeMode, sc);
         h += `<div class="pos-grid">${list.map((x, i) => `<button class="chip" data-act="shape" data-v="${i}" aria-pressed="${S.shapeSel.includes(i)}">${i + 1}<small>casa ${x.start}${x.copy ? "/" + (x.start + 12) : ""}</small></button>`).join("")}</div>`;
@@ -314,6 +311,13 @@ function renderScales() {
   if (!nav.hidden) $("#sc-navlbl").textContent = S.shapeSel.length === 1
     ? `${S.shapeMode === "pos" ? "Posição" : "3/corda"} ${S.shapeIdx + 1} de ${sc.semis.length}`
     : S.shapeSel.length === sc.semis.length ? `Todas as ${sc.semis.length}` : `${S.shapeMode === "pos" ? "Posições" : "3/corda"} ${selText()}`;
+  // tamanho do instrumento (casas / oitavas): barrinha embaixo à esquerda do braço
+  const foot = $("#sc-foot");
+  foot.hidden = isOcarina();
+  foot.innerHTML = isPiano()
+    ? `<span>Oitavas</span>` + seg("pianoOct", [[1, "1"], [2, "2"], [3, "3"], [4, "4"]], S.pianoOct)
+    : isFret() ? `<span>Casas</span>` + seg("fretsShown", [["auto", "Auto"], ...FRET_CHOICES.map((f) => [f, f])], fretLimit() || "auto")
+      + (fretLimit() ? "" : `<small>até a ${INSTR[S.inst].frets}ª, crescendo se precisar</small>`) : "";
   drawScaleBoard();
 }
 

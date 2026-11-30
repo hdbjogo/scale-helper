@@ -155,7 +155,12 @@ select { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid 
 .nchip small { font-size: 11px; color: var(--muted); }
 .nchip i { width: 8px; height: 8px; border-radius: 50%; margin-bottom: 3px; }
 
-.board { flex: 1; min-height: 0; position: relative; touch-action: none; margin: 0 8px calc(env(safe-area-inset-bottom) + 8px); }
+.board { flex: 1; min-height: 0; position: relative; touch-action: none; margin: 0 8px 6px; }
+.bfoot { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; padding: 0 16px calc(env(safe-area-inset-bottom) + 10px); flex: none; }
+.bfoot[hidden] { display: none; }
+.bfoot > span { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.bfoot .seg button { flex: none; padding: 5px 10px; font-size: 13px; }
+.bfoot small { color: var(--muted); font-size: 12px; }
 .board.keys { overflow-x: auto; overflow-y: hidden; touch-action: pan-x; }
 .board svg { display: block; }
 
@@ -431,6 +436,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
         </div>
         <div class="notes" id="sc-notes"></div>
         <div class="board" id="sc-board"></div>
+        <div class="bfoot" id="sc-foot"></div>
       </section>
 
       <section class="view" data-view="chords">
