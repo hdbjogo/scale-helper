@@ -886,7 +886,7 @@ document.addEventListener("touchend", (e) => {
 document.addEventListener("touchcancel", () => { swp = null; }, { passive: true });
 
 // ---------- tela cheia + tela sempre acesa ----------
-// Esconde barra de cima, abas e painel (fica só a escala, o acorde ou a bateria). Onde o navegador deixa, também pede a tela
+// Esconde barra de cima, abas e painel (fica só a escala, o acorde, a bateria, o afinador ou o metrônomo). Onde o navegador deixa, também pede a tela
 // cheia de verdade (some a barra do navegador/sistema). Enquanto estiver assim, pede para a tela não apagar.
 let wake = null;
 const isFull = () => $("#app").classList.contains("full");
@@ -917,7 +917,7 @@ function setFull(on) {
     if (ex) try { const p = ex.call(d); if (p && p.catch) p.catch(() => {}); } catch (err) {}
   }
 }
-function toggleFull() { if (["scales", "chords", "drums"].includes(S.tab) || isFull()) setFull(!isFull()); }
+function toggleFull() { if (["scales", "chords", "drums", "tuner", "metro"].includes(S.tab) || isFull()) setFull(!isFull()); }
 // saiu da tela cheia pelo sistema (Esc, gesto de voltar): sai do modo também
 for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => {
   if (!(document.fullscreenElement || document.webkitFullscreenElement)) setFull(false);

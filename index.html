@@ -76,6 +76,11 @@ svg text { font-family: inherit; }
 .app.full .topbar, .app.full .side, .app.full .scrim { display: none !important; }
 .app.full { padding-bottom: 0 !important; }
 .app.full .vhead { padding-top: calc(env(safe-area-inset-top) + 8px); }
+/* afinador e metrônomo: botão de tela cheia flutuando no canto de cima à direita */
+.view:has(> .vfull) { position: relative; }
+.vfull { position: absolute; z-index: 5; top: 10px; right: 12px; background: var(--chip); width: 40px; border-radius: 11px; }
+.vfull:hover { background: var(--chip-hover); }
+.app.full .vfull { top: calc(env(safe-area-inset-top) + 8px); right: calc(env(safe-area-inset-right) + 8px); }
 /* escalas em tela cheia: só o braço; o botão de sair fica flutuando no canto */
 .view[data-view="scales"] { position: relative; }
 .app.full .view[data-view="scales"] :is(.ttl, .notes, .bfoot, .tools > :not(.fullbtn)) { display: none !important; }
@@ -440,6 +445,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
   .dr-lbl { font-size: 11.5px; padding-right: 4px; }
   .dr-cell { height: 26px; border-radius: 5px; }
   .app.full .ttl .sub { display: none; }
+  .view:has(> .vfull) > .tuner, .view:has(> .vfull) > .metro { padding-top: 58px; } /* espaço para o botão no celular */
 }
 </style>
 </head>
@@ -510,9 +516,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
         </div>
       </section>
 
-      <section class="view" data-view="tuner"><div class="tuner" id="tuner"></div></section>
+      <section class="view" data-view="tuner"><button class="icon-btn fullbtn vfull" id="tn-full" data-act="full" aria-label="Tela cheia" title="Tela cheia, com a tela sempre acesa (tecla F)"><svg class="i-in" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="i-out" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button><div class="tuner" id="tuner"></div></section>
       <section class="view" data-view="drums"><div class="metro drums" id="drums"></div></section>
-      <section class="view" data-view="metro"><div class="metro" id="metro"></div></section>
+      <section class="view" data-view="metro"><button class="icon-btn fullbtn vfull" id="mt-full" data-act="full" aria-label="Tela cheia" title="Tela cheia, com a tela sempre acesa (tecla F)"><svg class="i-in" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="i-out" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button><div class="metro" id="metro"></div></section>
     </main>
   </div>
 </div>
