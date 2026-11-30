@@ -90,7 +90,7 @@ const KEY = "scaleHelper.v1";
 const DEF = {
   tab: "scales", inst: "violao", tuning: { violao: 0, guitarra: 0, ukulele: 0, cavaquinho: 0, baixo: 0 },
   model: { violao: "nylon", guitarra: "strat", ukulele: "soprano", cavaquinho: "cavaco", baixo: "jazzbass", piano: "grand", ocarina: "ocAlto" },
-  rootPc: 9, spell: "auto", family: "penta", scale: "pentaMinor", shapeMode: "pos", shapeIdx: 0, ghost: true,
+  rootPc: 9, spell: "auto", family: "penta", scale: "pentaMinor", shapeMode: "pos", shapeIdx: 0, shapeSel: [0], ghost: true,
   label: "note", names: "letters", colorDeg: false, orient: "auto", lefty: false,
   pianoOct: 2, pianoOne: false, sideOpen: true, closed: [],
   chord: "M", voicing: -1, chordLabel: "finger", inversion: 0, sustain: 2.5,
@@ -98,7 +98,11 @@ const DEF = {
 let S = load();
 function load() {
   const s = JSON.parse(JSON.stringify(DEF));
-  try { Object.assign(s, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY)) || {};
+    Object.assign(s, saved);
+    if (!saved.shapeSel && saved.shapeIdx != null) s.shapeSel = [saved.shapeIdx]; // versão antiga: uma posição só
+  } catch (e) {}
   return s;
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -112,6 +116,9 @@ function fix() {
   const sc = T.SCALES[S.scale];
   if (S.shapeMode === "nps" && sc.semis.length < 7) S.shapeMode = "pos";
   S.shapeIdx = mod(S.shapeIdx | 0, sc.semis.length);
+  // posições marcadas (pode ser mais de uma; sempre pelo menos uma)
+  const sel = (Array.isArray(S.shapeSel) ? S.shapeSel : [S.shapeIdx]).map((x) => mod(x | 0, sc.semis.length));
+  S.shapeSel = [...new Set(sel.length ? sel : [S.shapeIdx])].sort((a, b) => a - b);
   S.tuning = Object.assign({}, DEF.tuning, S.tuning);
   for (const id of ORDER) if (INSTR[id].tunings && !INSTR[id].tunings[S.tuning[id]]) S.tuning[id] = 0;
   S.model = Object.assign({}, DEF.model, S.model);
@@ -162,6 +169,7 @@ function fillFor(n) {
 const labelFor = (n) => (S.label === "degree" ? T.degLabel(n.deg) : nameOf(n));
 const mark = (n, ghost, key, text) => ({ fill: fillFor(n), text: text != null ? text : labelFor(n), ghost, root: n.i === 0, key, pc: n.pc });
 function rootTitle(m) { return `<span class="key">${esc(nameOf(m.notes[0]))}</span>`; }
+const selText = () => S.shapeSel.map((i) => i + 1).join("+");
 const fmtSec = (x) => x.toFixed(1).replace(".", ",") + " s";
 function isVertical(W, H) { return S.orient === "vertical" || (S.orient === "auto" && H > W * 1.15); }
 
@@ -227,12 +235,14 @@ function renderSide() {
       h = seg("shapeMode", [["all", "Braço todo"], ["pos", "Posições"], ["nps", "3 por corda", n < 7]], S.shapeMode);
       if (S.shapeMode !== "all") {
         const list = T.shapes(S.shapeMode, T.linearTuning(tuningNotes()), S.rootPc, sc);
-        h += `<div class="pos-grid">${list.map((x, i) => `<button class="chip" data-act="shape" data-v="${i}" aria-pressed="${i === S.shapeIdx}">${i + 1}<small>casa ${x.start}</small></button>`).join("")}</div>`;
+        h += `<div class="pos-grid">${list.map((x, i) => `<button class="chip" data-act="shape" data-v="${i}" aria-pressed="${S.shapeSel.includes(i)}">${i + 1}<small>casa ${x.start}</small></button>`).join("")}</div>`;
+        h += `<div class="chips"><button class="chip" data-act="shapeAll">Marcar todas</button><button class="chip" data-act="shapeOne">Só uma</button></div>`;
+        h += `<p class="hint">Toque em várias posições para marcar mais de uma; toque de novo para desmarcar. As setas ‹ › voltam a mostrar uma só.</p>`;
         h += sw("ghost", "Mostrar o resto da escala esmaecido", S.ghost);
         h += S.shapeMode === "pos"
           ? `<p class="hint">Cada posição começa num grau da escala na corda mais grave e cabe em 4 casas (um dedo por casa). A posição 1 começa na tônica. ${n === 5 ? "Na pentatônica são as 5 caixas clássicas; a maior usa os mesmos desenhos da menor relativa." : n === 7 ? "Nas escalas de 7 notas, 5 delas correspondem ao sistema CAGED." : ""}</p>`
           : `<p class="hint">Sempre 3 notas em cada corda: desenhos mais longos, bons para tocar rápido e subir pelo braço.</p>`;
-        $("#v-shape").textContent = `${S.shapeMode === "pos" ? "Posição" : "3 por corda"} ${S.shapeIdx + 1}/${n}`;
+        $("#v-shape").textContent = `${S.shapeMode === "pos" ? "Posição" : "3 por corda"} ${selText()}/${n}`;
       } else {
         h += `<p class="hint">Todas as notas da escala no braço inteiro. Escolha "Posições" para ver os desenhos (caixas).</p>`;
         $("#v-shape").textContent = "Braço todo";
@@ -283,7 +293,9 @@ function renderScales() {
   const nav = $("#sc-nav");
   nav.hidden = !isFret() || S.shapeMode === "all";
   $("#sc-rot").hidden = !isFret();
-  if (!nav.hidden) $("#sc-navlbl").textContent = `${S.shapeMode === "pos" ? "Posição" : "3/corda"} ${S.shapeIdx + 1} de ${sc.semis.length}`;
+  if (!nav.hidden) $("#sc-navlbl").textContent = S.shapeSel.length === 1
+    ? `${S.shapeMode === "pos" ? "Posição" : "3/corda"} ${S.shapeIdx + 1} de ${sc.semis.length}`
+    : S.shapeSel.length === sc.semis.length ? `Todas as ${sc.semis.length}` : `${S.shapeMode === "pos" ? "Posições" : "3/corda"} ${selText()}`;
   drawScaleBoard();
 }
 
@@ -318,8 +330,8 @@ function drawScaleBoard() {
   }
   const tun = tuningNotes(), lt = T.linearTuning(tun);
   const list = S.shapeMode === "all" ? [] : T.shapes(S.shapeMode, lt, S.rootPc, m.scale);
-  const shape = list[S.shapeIdx];
-  const inShape = shape && new Set(shape.notes.map((q) => q.s + ":" + q.f));
+  const shape = list.length > 0; // há posições marcadas: o que fica fora delas aparece esmaecido
+  const inShape = shape && new Set(S.shapeSel.flatMap((i) => list[i].notes.map((q) => q.s + ":" + q.f)));
   let F = INSTR[S.inst].frets;
   for (const sh of list) F = Math.max(F, sh.maxF);
   const marks = [];
@@ -351,10 +363,14 @@ function scaleSequence() {
   }
   const tun = tuningNotes();
   const list = T.shapes(S.shapeMode === "all" ? "pos" : S.shapeMode, T.linearTuning(tun), S.rootPc, m.scale);
-  let notes = S.shapeMode === "all" ? list[0].notes : list[S.shapeIdx].notes;
+  let notes = S.shapeMode === "all" ? list[0].notes : list[S.shapeSel[0]].notes;
   if (S.shapeMode === "all") { // uma oitava, da tônica à tônica
     const j = notes.findIndex((q, i) => i > 0 && mod(tun[q.s] + q.f, 12) === S.rootPc);
     if (j > 0) notes = notes.slice(0, j + 1);
+  } else if (S.shapeSel.length > 1) { // várias posições: todas as notas marcadas, do grave ao agudo (cada altura uma vez)
+    const seen = new Map();
+    for (const i of S.shapeSel) for (const q of list[i].notes) { const p = tun[q.s] + q.f; if (!seen.has(p)) seen.set(p, q); }
+    notes = [...seen.entries()].sort((a, b) => a[0] - b[0]).map(([, q]) => q);
   }
   return upDown(notes.map((q) => ({ midi: tun[q.s] + q.f, key: q.s + ":" + q.f, voice: "s" + q.s })));
 }
@@ -607,11 +623,19 @@ document.addEventListener("click", (e) => {
     }
     case "root": set({ rootPc: +v, voicing: -1 }); break;
     case "spell": set({ spell: v }); break;
-    case "family": stopSeq(); set({ family: v, shapeIdx: 0 }); break;
-    case "scale": stopSeq(); set({ scale: v, shapeIdx: 0 }); break;
-    case "shapeMode": stopSeq(); set({ shapeMode: v, shapeIdx: 0 }); break;
-    case "shape": stopSeq(); set({ shapeIdx: +v }); break;
-    case "prev": case "next": stopSeq(); set({ shapeIdx: S.shapeIdx + (a === "next" ? 1 : -1) }); break;
+    case "family": stopSeq(); set({ family: v, shapeIdx: 0, shapeSel: [0] }); break;
+    case "scale": stopSeq(); set({ scale: v, shapeIdx: 0, shapeSel: [0] }); break;
+    case "shapeMode": stopSeq(); set({ shapeMode: v, shapeIdx: 0, shapeSel: [0] }); break;
+    case "shape": { // marca/desmarca (a última marcada não sai)
+      stopSeq();
+      const i = +v, sel = new Set(S.shapeSel);
+      if (sel.has(i) && sel.size > 1) sel.delete(i); else sel.add(i);
+      set({ shapeSel: [...sel], shapeIdx: sel.has(i) ? i : [...sel][0] });
+      break;
+    }
+    case "shapeAll": stopSeq(); set({ shapeSel: T.SCALES[S.scale].semis.map((_, i) => i) }); break;
+    case "shapeOne": stopSeq(); set({ shapeSel: [S.shapeIdx] }); break;
+    case "prev": case "next": stepShape(a === "next" ? 1 : -1); break;
     case "pianoOct": set({ pianoOct: +v }); break;
     case "pianoOne": set({ pianoOne: v === "1" }); break;
     case "label": set({ label: v }); break;
@@ -655,6 +679,12 @@ document.addEventListener("toggle", (e) => { // seções abertas/fechadas ficam 
   if (d.open) closed.delete(id); else closed.add(id);
   if (closed.size !== S.closed.length) { S.closed = [...closed]; save(); }
 }, true);
+// setas: volta a mostrar uma posição só, a anterior/seguinte
+function stepShape(d) {
+  stopSeq();
+  const n = T.SCALES[S.scale].semis.length, i = mod(S.shapeIdx + d, n);
+  set({ shapeIdx: i, shapeSel: [i] });
+}
 // gira o braço 90°: troca deitado ↔ em pé (a partir do que está na tela, mesmo no automático)
 function rotate() {
   if (S.tab !== "scales" || !isFret()) return;
@@ -666,7 +696,7 @@ document.addEventListener("keydown", (e) => {
   if (e.target.closest && e.target.closest("input, select, textarea")) return;
   if ((e.key === "r" || e.key === "R") && !e.ctrlKey && !e.metaKey && !e.altKey) rotate();
   if (S.tab === "scales" && S.shapeMode !== "all" && isFret() && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-    set({ shapeIdx: S.shapeIdx + (e.key === "ArrowRight" ? 1 : -1) });
+    stepShape(e.key === "ArrowRight" ? 1 : -1);
   }
 });
 
