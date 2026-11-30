@@ -92,12 +92,14 @@ window.Drums = (() => {
   let root, visible = false;
 
   // ---------- desenho do kit (visto de cima) ----------
+  // st.rot: kit girado 90° (horário), bom para o celular em pé. Os textos continuam de pé.
   function kitSVG() {
     const drum = (p, cx, cy, r, label, extra = "") =>
       `<g class="dk-g" data-g="${p}"><circle class="dk-shell" cx="${cx}" cy="${cy}" r="${r}"/><circle class="dk-head" data-p="${p}" cx="${cx}" cy="${cy}" r="${r - 6}"/>` +
       `<text class="dk-lbl" x="${cx}" y="${cy + 5}">${label}</text>${extra}</g>`;
     const key = (k, x, y) => `<text class="dk-key" x="${x}" y="${y}">${k.toUpperCase()}</text>`;
-    return `<svg class="dk" viewBox="0 0 640 470" role="img" aria-label="Bateria">
+    return `<svg class="dk" viewBox="${st.rot ? "0 0 470 640" : "0 0 640 470"}" role="img" aria-label="Bateria">
+      <g${st.rot ? ' transform="translate(470 0) rotate(90)"' : ""}>
       <g class="dk-g" data-g="kick"><rect class="dk-shell" x="250" y="290" width="160" height="150" rx="22"/>
         <rect class="dk-head" data-p="kick" x="258" y="298" width="144" height="134" rx="16"/>
         <rect class="dk-pedal" data-p="kick" x="315" y="440" width="30" height="26" rx="5"/>
@@ -121,7 +123,19 @@ window.Drums = (() => {
         <circle class="dk-cym in" data-p="bell" cx="520" cy="130" r="26"/><circle class="dk-bolt" cx="520" cy="130" r="5"/>
         <text class="dk-lbl" x="520" y="194">Condução</text>${key("e", 520, 214)}
         <text class="dk-small dk-on" x="520" y="98">cúpula ${"<tspan class=\"dk-keyi\">R</tspan>"}</text></g>
-    </svg>`;
+      </g></svg>`;
+  }
+  function drawKit() {
+    const card = root.querySelector(".dr-kit");
+    card.querySelector(".dk").outerHTML = kitSVG();
+    if (!st.rot) return;
+    // desgira cada texto em volta do centro da sua peça: fica de pé e do mesmo lado da peça que antes
+    for (const g of card.querySelectorAll(".dk-g")) {
+      const sh = g.querySelector("circle, rect"), n = (a) => +sh.getAttribute(a);
+      const cx = sh.tagName === "circle" ? n("cx") : n("x") + n("width") / 2;
+      const cy = sh.tagName === "circle" ? n("cy") : n("y") + n("height") / 2;
+      g.querySelectorAll("text").forEach((t) => t.setAttribute("transform", `rotate(-90 ${cx} ${cy})`));
+    }
   }
 
   function hit(p, gain = 1) {
@@ -142,7 +156,8 @@ window.Drums = (() => {
         <button data-v="kit">Kit</button><button data-v="grooves">Levadas</button><button data-v="rudiments">Rudimentos</button>
       </div>
       <div class="dr-pane" data-pane="kit">
-        <div class="card dr-kit">${kitSVG()}</div>
+        <div class="card dr-kit"><svg class="dk"></svg>
+          <button class="icon-btn dr-rot" id="dr-rot" aria-label="Girar a bateria 90°" title="Girar a bateria 90°"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></div>
         <p class="hint dr-center">Toque nas peças para ouvir. No computador, use as teclas mostradas (Z bumbo, X caixa, A chimbal…).</p>
       </div>
       <div class="dr-pane" data-pane="grooves">
@@ -179,8 +194,9 @@ window.Drums = (() => {
         </div>
       </div>`;
 
-    root.querySelector(".dk").addEventListener("pointerdown", (e) => {
-      const p = e.target.closest("[data-p]");
+    drawKit();
+    root.querySelector(".dr-kit").addEventListener("pointerdown", (e) => { // no cartão: o desenho é refeito ao girar
+      const p = e.target.closest(".dk [data-p]");
       if (p) { e.preventDefault(); hit(p.dataset.p); }
     });
     root.addEventListener("click", (e) => {
@@ -188,6 +204,10 @@ window.Drums = (() => {
       if (!b) return;
       window.Sound.unlock();
       if (b.closest("#dr-view")) { st.view = b.dataset.v; save(); paint(); }
+      else if (b.id === "dr-rot") {
+        st.rot = !st.rot; save(); drawKit();
+        const k = root.querySelector(".dk"); k.classList.add("turn");
+      }
       else if (b.dataset.groove) { const was = playing === "groove"; st.groove = b.dataset.groove; save(); paint(); if (was) start("groove"); }
       else if (b.dataset.rud) { const was = playing === "rud"; st.rud = b.dataset.rud; save(); paint(); if (was) start("rud"); }
       else if (b.id === "dr-gplay") playing === "groove" ? stop() : start("groove");

@@ -321,7 +321,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .dr-pane[hidden] { display: none; }
 .dr-pane .card { max-width: 720px; }
 .dr-center { text-align: center; }
-.dr-kit { padding: 8px; }
+.dr-kit { padding: 8px; position: relative; }
+.dr-rot { position: absolute; top: 8px; right: 8px; background: var(--chip); border-radius: 11px; }
+.dr-rot:hover { background: var(--chip-hover); }
+.dk.turn { animation: turn .35s ease-out; }
 .dk { display: block; width: 100%; max-height: calc(100dvh - 260px); touch-action: manipulation; }
 .dk [data-p] { cursor: pointer; }
 .dk-shell { fill: var(--dr-shell); }
