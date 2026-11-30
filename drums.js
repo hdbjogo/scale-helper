@@ -151,7 +151,7 @@ window.Drums = (() => {
           <p class="desc" id="dr-gdesc"></p>
           <div class="row dr-transport">
             <button class="big-btn" id="dr-gplay"></button>
-            <div class="stepper"><button data-bpm="-5" data-t="g">−</button><span id="dr-gbpm"></span><button data-bpm="5" data-t="g">+</button></div>
+            <div class="stepper"><button data-bpm="-5" data-t="g">−</button><label class="bpm-in"><input type="number" inputmode="numeric" min="40" max="240" step="1" id="dr-gbpm" aria-label="Andamento em BPM"><span>BPM</span></label><button data-bpm="5" data-t="g">+</button></div>
           </div>
           <div class="dr-gridwrap"><div class="dr-grid" id="dr-grid"></div></div>
           <p class="hint">Toque numa casa para mudar: <b>normal → acento → fantasma (fraca) → vazia</b>. Toque no nome da peça para ouvir. Barra de espaço liga/desliga.</p>
@@ -170,7 +170,7 @@ window.Drums = (() => {
           <p class="hint dr-center"><b>D</b> = mão direita · <b>E</b> = mão esquerda · <b>›</b> acento · letra pequena antes = nota de enfeite (flam/drag) · duas letras juntas = rulo</p>
           <div class="row dr-transport">
             <button class="big-btn" id="dr-rplay"></button>
-            <div class="stepper"><button data-bpm="-5" data-t="r">−</button><span id="dr-rbpm"></span><button data-bpm="5" data-t="r">+</button></div>
+            <div class="stepper"><button data-bpm="-5" data-t="r">−</button><label class="bpm-in"><input type="number" inputmode="numeric" min="40" max="240" step="1" id="dr-rbpm" aria-label="Andamento em BPM"><span>BPM</span></label><button data-bpm="5" data-t="r">+</button></div>
           </div>
           <div class="row dr-opts">
             <label class="switch"><span>Clique do metrônomo</span><input type="checkbox" id="dr-rclick"></label>
@@ -201,6 +201,23 @@ window.Drums = (() => {
       else if (b.dataset.play) hit(b.dataset.play);
       else if (b.id === "dr-reset") { delete st.edits[groove().id]; save(); paintGrid(); }
     });
+    // BPM digitado: vale ao confirmar (Enter, sair do campo) — e já durante a digitação se for um número válido
+    const setTyped = (inp, final) => {
+      let v = Math.round(+inp.value);
+      if (!inp.value || !isFinite(v)) { if (final) { inp.blur(); paintBpm(); } return; }
+      if (v < 40 || v > 240) { if (!final) return; v = Math.max(40, Math.min(240, v)); } // fora da faixa: ajusta ao confirmar
+      if (inp.id === "dr-gbpm") st.gbpm[groove().id] = v; else st.rbpm = v;
+      save();
+      if (final) { inp.value = v; inp.blur(); }
+    };
+    for (const id of ["#dr-gbpm", "#dr-rbpm"]) {
+      const inp = root.querySelector(id);
+      inp.addEventListener("input", () => setTyped(inp, false));
+      inp.addEventListener("change", () => setTyped(inp, true));
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") setTyped(inp, true); if (e.key === "Escape") { inp.blur(); paintBpm(); } });
+      inp.addEventListener("focus", () => inp.select());
+      inp.addEventListener("blur", () => paintBpm());
+    }
     root.querySelector("#dr-gclick").addEventListener("change", (e) => { st.click = e.target.checked; save(); paint(); });
     root.querySelector("#dr-rclick").addEventListener("change", (e) => { st.click = e.target.checked; save(); paint(); });
     root.querySelector("#dr-accel").addEventListener("change", (e) => { st.accel = e.target.checked; save(); });
@@ -237,8 +254,10 @@ window.Drums = (() => {
     paintBpm(); paintGrid(); paintSticking();
   }
   function paintBpm() {
-    root.querySelector("#dr-gbpm").textContent = `${gBpm(groove())} BPM`;
-    root.querySelector("#dr-rbpm").textContent = `${st.rbpm} BPM`;
+    // não reescreve o campo enquanto a pessoa está digitando nele
+    const g = root.querySelector("#dr-gbpm"), r = root.querySelector("#dr-rbpm");
+    if (document.activeElement !== g) g.value = gBpm(groove());
+    if (document.activeElement !== r) r.value = st.rbpm;
   }
 
   function paintGrid() {

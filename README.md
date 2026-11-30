@@ -43,7 +43,7 @@ As diferenças vêm da síntese: nas cordas mudam o brilho do ataque, o ponto on
 
 ## Bateria
 - **Kit:** bateria vista de cima para tocar com o dedo (bumbo, caixa e aro, chimbal fechado/aberto/pé, 2 tons, surdo, ataque, condução e cúpula). No computador, cada peça tem uma tecla (Z bumbo, X caixa, A chimbal…). Sons sintetizados (tambores com afinação que cai + ruído; pratos com osciladores metálicos); o chimbal fechando corta o aberto
-- **Levadas:** grade de passos (sequenciador) com 11 estilos: rock, pop/balada, disco, funk, shuffle, jazz (swing), reggae, valsa, bossa nova, samba e baião. Toque nas casas para editar (normal → acento → fantasma → vazia); as edições ficam salvas e "Restaurar original" desfaz. Andamento próprio por levada e clique opcional. Os ritmos brasileiros são versões simplificadas para estudo
+- **Levadas:** grade de passos (sequenciador) com 11 estilos: rock, pop/balada, disco, funk, shuffle, jazz (swing), reggae, valsa, bossa nova, samba e baião. Toque nas casas para editar (normal → acento → fantasma → vazia); as edições ficam salvas e "Restaurar original" desfaz. Andamento próprio por levada (botões ±5 ou digitando o número, ex.: 128) e clique opcional. Os ritmos brasileiros são versões simplificadas para estudo
 - **Rudimentos:** 15 rudimentos (toque simples, duplo e triplo, paradiddles, rufos de 5, 6 e 9, flam, flam tap, swiss army triplet, pataflafla, drag…) com a ordem das mãos (D/E), acentos e notas de enfeite; a nota tocada acende, a mão direita soa à direita e a esquerda à esquerda. Opção de acelerar sozinho (+4 BPM a cada 4 voltas)
 - A levada continua tocando ao trocar de aba: dá para estudar escalas em cima dela
 

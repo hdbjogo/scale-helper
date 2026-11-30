@@ -330,6 +330,11 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .dk-g.hit { animation: dkhit .22s ease-out; }
 @keyframes dkhit { 0% { transform: scale(1); filter: brightness(1); } 30% { transform: scale(.94); filter: brightness(1.25); } 100% { transform: scale(1); filter: brightness(1); } }
 .dr-transport { gap: 12px; }
+.bpm-in { display: flex; align-items: baseline; gap: 4px; padding: 0 6px; cursor: text; }
+.bpm-in input { width: 3.4em; border: 0; border-radius: 7px; background: var(--surface); padding: 5px 4px; text-align: center; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; -webkit-user-select: text; user-select: text; }
+.bpm-in input::-webkit-outer-spin-button, .bpm-in input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.bpm-in input:focus { outline: 2px solid var(--accent); }
+.bpm-in span { font-weight: 650; font-size: 13px; color: var(--muted); min-width: 0; padding-right: 4px; }
 .dr-opts { justify-content: flex-start; gap: 10px 22px; }
 .dr-opts .switch { gap: 10px; }
 .dr-gridwrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
