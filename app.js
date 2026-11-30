@@ -799,6 +799,7 @@ document.addEventListener("click", (e) => {
     case "names": set({ names: v }); break;
     case "orient": set({ orient: v }); break;
     case "rotate": rotate(); break;
+    case "full": toggleFull(); break;
     case "chord": set({ chord: v, voicing: -1, inversion: 0 }); break;
     case "voicing": set({ voicing: +v }); setTimeout(strum, 30); break;
     case "inversion": set({ inversion: +v }); setTimeout(strum, 30); break;
@@ -848,9 +849,49 @@ function rotate() {
   set({ orient: scGeo && scGeo.vertical ? "horizontal" : "vertical" });
   el.classList.remove("turn"); void el.offsetWidth; el.classList.add("turn");
 }
+// ---------- tela cheia + tela sempre acesa ----------
+// Esconde barra de cima, abas e painel (fica só a escala). Onde o navegador deixa, também pede a tela
+// cheia de verdade (some a barra do navegador/sistema). Enquanto estiver assim, pede para a tela não apagar.
+let wake = null;
+const isFull = () => $("#app").classList.contains("full");
+async function keepAwake(on) {
+  try {
+    if (on && !wake && "wakeLock" in navigator && document.visibilityState === "visible") {
+      wake = await navigator.wakeLock.request("screen");
+      wake.addEventListener("release", () => { wake = null; });
+    } else if (!on && wake) { const w = wake; wake = null; await w.release(); }
+  } catch (err) { wake = null; } // sem suporte/bateria fraca: segue sem
+}
+function setFull(on) {
+  if (on === isFull()) return;
+  $("#app").classList.toggle("full", on);
+  $("#app").classList.remove("drawer");
+  const b = $("#sc-full");
+  b.setAttribute("aria-label", on ? "Sair da tela cheia" : "Tela cheia");
+  b.title = on ? "Sair da tela cheia (tecla F ou Esc)" : "Tela cheia, com a tela sempre acesa (tecla F)";
+  keepAwake(on);
+  const d = document, fsEl = d.fullscreenElement || d.webkitFullscreenElement;
+  if (on && !fsEl) {
+    const el = d.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) try { const p = req.call(el, { navigationUI: "hide" }); if (p && p.catch) p.catch(() => {}); } catch (err) {}
+  } else if (!on && fsEl) {
+    const ex = d.exitFullscreen || d.webkitExitFullscreen;
+    if (ex) try { const p = ex.call(d); if (p && p.catch) p.catch(() => {}); } catch (err) {}
+  }
+}
+function toggleFull() { if (S.tab === "scales" || isFull()) setFull(!isFull()); }
+// saiu da tela cheia pelo sistema (Esc, gesto de voltar): sai do modo também
+for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => {
+  if (!(document.fullscreenElement || document.webkitFullscreenElement)) setFull(false);
+});
+// o sistema solta a trava quando a aba fica escondida; ao voltar, pede de novo
+document.addEventListener("visibilitychange", () => { if (!document.hidden && isFull()) keepAwake(true); });
+
 document.addEventListener("keydown", (e) => {
   if (e.target.closest && e.target.closest("input, select, textarea")) return;
   if ((e.key === "r" || e.key === "R") && !e.ctrlKey && !e.metaKey && !e.altKey) rotate();
+  if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFull();
+  if (e.key === "Escape" && isFull()) setFull(false);
   if (S.tab === "scales" && S.shapeMode !== "all" && isFret() && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
     stepShape(e.key === "ArrowRight" ? 1 : -1);
   }

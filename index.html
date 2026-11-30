@@ -69,6 +69,13 @@ svg text { font-family: inherit; }
 .tools .rot:hover { background: var(--chip-hover); }
 .board.turn svg { animation: turn .35s ease-out; transform-origin: center; }
 @keyframes turn { from { transform: rotate(-90deg) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+/* tela cheia: só a escala (sem barra de cima, abas e painel) */
+#sc-full .i-out, .app.full #sc-full .i-in { display: none; }
+.app.full #sc-full .i-out { display: block; }
+.app.full #sc-full { background: var(--accent); color: var(--accent-ink); }
+.app.full .topbar, .app.full .side, .app.full .scrim { display: none !important; }
+.app.full { padding-bottom: 0 !important; }
+.app.full .vhead { padding-top: calc(env(safe-area-inset-top) + 8px); }
 .icon-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
 .tabs { display: flex; gap: 4px; margin-left: auto; margin-right: auto; background: var(--chip); padding: 3px; border-radius: 12px; }
 .tab { display: flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 9px; font-weight: 600; color: var(--muted); }
@@ -393,6 +400,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
   .drums .card { padding: 12px; }
   .dr-lbl { font-size: 11.5px; padding-right: 4px; }
   .dr-cell { height: 26px; border-radius: 5px; }
+  .app.full .ttl .sub { display: none; }
 }
 </style>
 </head>
@@ -429,6 +437,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
         <div class="vhead">
           <div class="ttl"><h1 id="sc-title"></h1><div class="sub" id="sc-sub"></div></div>
           <div class="tools">
+            <button class="icon-btn rot" id="sc-full" data-act="full" aria-label="Tela cheia" title="Tela cheia, com a tela sempre acesa (tecla F)"><svg class="i-in" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="i-out" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
             <button class="icon-btn rot" id="sc-rot" data-act="rotate" aria-label="Girar o instrumento 90°" title="Girar o instrumento 90° (tecla R)"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
             <div class="nav" id="sc-nav"><button data-act="prev" aria-label="Desenho anterior">‹</button><span id="sc-navlbl"></span><button data-act="next" aria-label="Próximo desenho">›</button></div>
             <button class="play" id="sc-play" data-act="playScale" data-label="Tocar escala">▶ <span class="lbl-t">Tocar escala</span></button>
