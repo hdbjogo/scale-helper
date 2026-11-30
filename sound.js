@@ -365,23 +365,46 @@ window.Sound = (() => {
     for (const f of METAL) { const p = sr / (f * mul); for (let i = 0; i < len; i++) d[i] += (i % p) < p / 2 ? 1 : -1; }
     return d;
   }
-  function drumData(name, sr) {
+  // Kits: mesmos "moldes" das peças, com afinação, duração e timbre diferentes.
+  // kick: kf/ks/kr = frequência final/queda/velocidade da queda, kd = decaimento, kc = estalo do batedor, kl = duração
+  // snare: shp = corte do ruído (esteira), sn/snd = ruído e decaimento, st1/st2/sto = tons do corpo, sl = duração
+  // hm/hhp/hd = chimbal (metal, brilho, decaimento), tf/td/tsw/tn = tons (afinações, sustentação, queda, ataque)
+  // cm/cd/cl = ataque (prato), rf/rd = condução; lp/crush/drive = filtro, "bits" e saturação no fim
+  const KIT_BASE = { kf: 48, ks: 110, kr: 32, kd: 7, kc: 0.35, kl: 0.5, shp: 1200, sn: 0.75, snd: 15, st1: 185, st2: 330, sto: 1, sl: 0.32, brush: false,
+    hm: 1.9, hhp: 7000, hd: 1, tf: [200, 150, 98], td: 1, tsw: 0.45, tn: 0.5, cm: 3.1, cd: 1.6, cl: 2.6, rf: 1, rd: 1, lp: 0, crush: 0, drive: 0 };
+  const JAZZ = { kf: 66, ks: 45, kr: 25, kd: 8, kc: 0.15, kl: 0.45, shp: 2200, sn: 0.55, snd: 19, st1: 245, st2: 410, tf: [270, 205, 145], td: 0.85, tsw: 0.2, hm: 1.6, cm: 2.5, rd: 0.75, rf: 0.85 };
+  const KITS = {
+    acustica: { name: "Acústica" },
+    rock: { name: "Rock (pesada)", kf: 52, ks: 150, kr: 40, kd: 6, kc: 0.6, kl: 0.6, shp: 900, sn: 0.9, snd: 10, st1: 200, sl: 0.45, tf: [165, 125, 82], td: 0.75, cd: 1.2, cl: 3.2, drive: 1.6 },
+    jazz: { name: "Jazz", ...JAZZ },
+    vassoura: { name: "Jazz (vassourinha)", ...JAZZ, brush: true, hd: 1.3, kc: 0.05 },
+    e808: { name: "Eletrônica 808", kf: 49, ks: 70, kr: 22, kd: 2, kc: 0.05, kl: 1.5, shp: 1800, sn: 0.6, snd: 16, st1: 175, st2: 325, sto: 1.6, sl: 0.3, tf: [190, 140, 95], td: 0.6, tsw: 0.25, tn: 0 },
+    e909: { name: "Eletrônica 909", kf: 52, ks: 240, kr: 48, kd: 5.5, kc: 0.55, kl: 0.55, shp: 1400, sn: 1.05, snd: 13, st1: 195, sl: 0.35, drive: 1.3, tf: [210, 160, 110], tsw: 0.35 },
+    lofi: { name: "Lo-fi", lp: 3800, crush: 6, drive: 1.4, kd: 8, snd: 18 },
+  };
+  function drumData(name, sr, K) {
     const L = (s) => Math.floor(sr * s);
     let d;
     if (name === "kick") {
-      d = new Float32Array(L(0.5));
+      d = new Float32Array(L(K.kl));
       let ph = 0;
       const click = biquad(noiseArr(L(0.01)), sr, "lp", 3000, 0.7);
       for (let i = 0; i < d.length; i++) {
         const t = i / sr;
-        ph += 2 * Math.PI * (48 + 110 * Math.exp(-t * 32)) / sr;
-        d[i] = Math.sin(ph) * Math.exp(-t * 7) + (i < click.length ? click[i] * 0.35 * (1 - i / click.length) : 0);
+        ph += 2 * Math.PI * (K.kf + K.ks * Math.exp(-t * K.kr)) / sr;
+        d[i] = Math.sin(ph) * Math.exp(-t * K.kd) + (i < click.length ? click[i] * K.kc * (1 - i / click.length) : 0);
+      }
+    } else if (name === "snare" && K.brush) { // vassourinha: um "chiado" que cresce e some, quase sem corpo
+      d = biquad(biquad(noiseArr(L(0.5)), sr, "bp", 3200, 0.6), sr, "lp", 6000, 0.7);
+      for (let i = 0; i < d.length; i++) {
+        const t = i / sr, env = t < 0.03 ? t / 0.03 : Math.exp(-(t - 0.03) * 7);
+        d[i] = d[i] * env + 0.12 * Math.sin(2 * Math.PI * K.st1 * t) * Math.exp(-t * 25);
       }
     } else if (name === "snare") {
-      d = biquad(noiseArr(L(0.32)), sr, "hp", 1200, 0.7);
+      d = biquad(noiseArr(L(K.sl)), sr, "hp", K.shp, 0.7);
       for (let i = 0; i < d.length; i++) {
         const t = i / sr;
-        d[i] = d[i] * 0.75 * Math.exp(-t * 15) + 0.5 * Math.sin(2 * Math.PI * 185 * t) * Math.exp(-t * 22) + 0.28 * Math.sin(2 * Math.PI * 330 * t) * Math.exp(-t * 28);
+        d[i] = d[i] * K.sn * Math.exp(-t * K.snd) + K.sto * (0.5 * Math.sin(2 * Math.PI * K.st1 * t) * Math.exp(-t * 22) + 0.28 * Math.sin(2 * Math.PI * K.st2 * t) * Math.exp(-t * 28));
       }
     } else if (name === "rim") { // aro (cross-stick): estalo de madeira
       d = biquad(noiseArr(L(0.12)), sr, "bp", 2400, 3);
@@ -390,24 +413,39 @@ window.Sound = (() => {
         d[i] = d[i] * 1.6 * Math.exp(-t * 70) + 0.5 * Math.sin(2 * Math.PI * 1650 * t) * Math.exp(-t * 55) + 0.45 * Math.sin(2 * Math.PI * 440 * t) * Math.exp(-t * 45);
       }
     } else if (name === "hhc" || name === "hho" || name === "hhp") {
-      const len = name === "hho" ? 0.9 : name === "hhc" ? 0.16 : 0.1, dec = name === "hho" ? 4.5 : name === "hhc" ? 55 : 80;
-      d = biquad(biquad(metal(sr, L(len), 1.9), sr, "hp", 7000, 0.7), sr, "bp", 10000, 0.8);
+      const len = name === "hho" ? 0.9 : name === "hhc" ? 0.16 : 0.1, dec = (name === "hho" ? 4.5 : name === "hhc" ? 55 : 80) * K.hd;
+      d = biquad(biquad(metal(sr, L(len), K.hm), sr, "hp", K.hhp, 0.7), sr, "bp", 10000, 0.8);
       const nz = biquad(noiseArr(d.length), sr, "hp", 8000, 0.7);
       for (let i = 0; i < d.length; i++) d[i] = (d[i] + nz[i] * 0.4) * Math.exp(-(i / sr) * dec);
-    } else if (name === "tom1" || name === "tom2" || name === "floor") {
-      const f0 = { tom1: 200, tom2: 150, floor: 98 }[name], dec = { tom1: 7, tom2: 6, floor: 4.5 }[name];
-      d = new Float32Array(L(0.8));
+    } else if (name === "tom1" || name === "tom2" || name === "floor" || name === "tom3") {
+      const k = { tom1: 0, tom2: 1, floor: 2, tom3: 3 }[name];
+      const f0 = k === 3 ? Math.sqrt(K.tf[1] * K.tf[2]) : K.tf[k], dec = [7, 6, 4.5, 5.2][k] * K.td; // tom 3: entre o tom 2 e o surdo
+      d = new Float32Array(L(0.8 / Math.min(1, K.td)));
       let ph = 0;
       const nz = biquad(noiseArr(L(0.03)), sr, "bp", f0 * 6, 1);
       for (let i = 0; i < d.length; i++) {
         const t = i / sr;
-        ph += 2 * Math.PI * f0 * (1 + 0.45 * Math.exp(-t * 18)) / sr;
-        d[i] = Math.sin(ph) * Math.exp(-t * dec) + (i < nz.length ? nz[i] * 0.5 * (1 - i / nz.length) : 0);
+        ph += 2 * Math.PI * f0 * (1 + K.tsw * Math.exp(-t * 18)) / sr;
+        d[i] = Math.sin(ph) * Math.exp(-t * dec) + (i < nz.length ? nz[i] * K.tn * (1 - i / nz.length) : 0);
       }
     } else if (name === "crash") {
-      d = biquad(metal(sr, L(2.6), 3.1), sr, "hp", 4000, 0.7);
+      d = biquad(metal(sr, L(K.cl), K.cm), sr, "hp", 4000, 0.7);
       const nz = biquad(noiseArr(d.length), sr, "hp", 3500, 0.7);
-      for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (d[i] * 0.35 + nz[i]) * Math.exp(-t * 1.6) * Math.min(1, t / 0.002); }
+      for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (d[i] * 0.35 + nz[i]) * Math.exp(-t * K.cd) * Math.min(1, t / 0.002); }
+    } else if (name === "splash") { // prato pequeno: brilhante e curto
+      d = biquad(metal(sr, L(K.cl * 0.4), K.cm * 1.35), sr, "hp", 5000, 0.7);
+      const nz = biquad(noiseArr(d.length), sr, "hp", 4500, 0.7);
+      for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (d[i] * 0.35 + nz[i]) * Math.exp(-t * K.cd * 3.2) * Math.min(1, t / 0.002); }
+    } else if (name === "china") { // prato "sujo", meio rasgado
+      d = biquad(metal(sr, L(K.cl * 0.6), K.cm * 0.8), sr, "bp", 3000, 0.9);
+      const nz = biquad(noiseArr(d.length), sr, "bp", 4000, 0.8);
+      for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = Math.tanh((d[i] * 0.5 + nz[i]) * 3) * Math.exp(-t * K.cd * 2) * Math.min(1, t / 0.002); }
+    } else if (name === "cowbell") { // duas ondas quadradas, como a clássica das baterias eletrônicas
+      d = new Float32Array(L(0.4));
+      const p1 = sr / (562 * K.rf), p2 = sr / (845 * K.rf);
+      for (let i = 0; i < d.length; i++) d[i] = ((i % p1) < p1 / 2 ? 1 : -1) + ((i % p2) < p2 / 2 ? 0.8 : -0.8);
+      biquad(d, sr, "bp", 900, 1.4);
+      for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] *= t < 0.006 ? 1 : 0.35 + 0.65 * Math.exp(-(t - 0.006) * 60), d[i] *= Math.exp(-t * 9); }
     } else if (name === "ride" || name === "bell") {
       const bell = name === "bell";
       const parts = bell ? [[740, 1], [1110, 0.7], [1550, 0.5], [2230, 0.35], [3010, 0.2]] : [[3150, 0.5], [3720, 0.45], [4480, 0.4], [5230, 0.3], [6310, 0.25], [520, 0.15]];
@@ -416,32 +454,60 @@ window.Sound = (() => {
       for (let i = 0; i < d.length; i++) {
         const t = i / sr;
         let y = 0;
-        for (const [f, a] of parts) y += a * Math.sin(2 * Math.PI * f * t);
-        d[i] = y * Math.exp(-t * (bell ? 2.2 : 1.7)) + nz[i] * (bell ? 0.15 : 0.35) * Math.exp(-t * 9);
+        for (const [f, a] of parts) y += a * Math.sin(2 * Math.PI * f * K.rf * t);
+        d[i] = y * Math.exp(-t * (bell ? 2.2 : 1.7) * K.rd) + nz[i] * (bell ? 0.15 : 0.35) * Math.exp(-t * 9);
       }
     } else return null;
+    if (K.lp) biquad(d, sr, "lp", K.lp, 0.7);
     return d;
   }
-  const DRUM_LEVEL = { kick: 1, snare: 0.85, rim: 0.6, hhc: 0.42, hho: 0.42, hhp: 0.32, tom1: 0.8, tom2: 0.8, floor: 0.85, crash: 0.5, ride: 0.42, bell: 0.5 };
+  const DRUM_LEVEL = { kick: 1, snare: 0.85, rim: 0.6, hhc: 0.42, hho: 0.42, hhp: 0.32, tom1: 0.8, tom2: 0.8, floor: 0.85, crash: 0.5, ride: 0.42, bell: 0.5, splash: 0.45, china: 0.45, tom3: 0.8, cowbell: 0.45 };
   const drumCache = {};
   let drumBus = null, hhOpen = null;
-  function drumBuffer(name) {
-    if (drumCache[name]) return drumCache[name];
-    const sr = ctx.sampleRate, d = drumData(name, sr);
+  function drumBuffer(name, kit) {
+    if (!KITS[kit]) kit = "acustica";
+    const id = kit + ":" + name;
+    if (drumCache[id]) return drumCache[id];
+    const K = { ...KIT_BASE, ...KITS[kit] }, sr = ctx.sampleRate, d = drumData(name, sr, K);
     if (!d) return null;
     let peak = 0;
     for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
-    const g = peak ? (0.7 * DRUM_LEVEL[name]) / peak : 1, rel = Math.floor(sr * 0.02);
+    if (peak) for (let i = 0; i < d.length; i++) d[i] /= peak;
+    if (K.drive) { const n = Math.tanh(K.drive); for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * K.drive) / n; } // saturação
+    if (K.crush) { // menos "bits" e amostras repetidas: som de sampler antigo
+      const q = 2 ** K.crush, hold = 3;
+      for (let i = 0; i < d.length; i++) d[i] = i % hold ? d[i - (i % hold)] : Math.round(d[i] * q) / q;
+    }
+    const g = 0.7 * DRUM_LEVEL[name], rel = Math.floor(sr * 0.02);
     for (let i = 0; i < d.length; i++) d[i] *= g * (i > d.length - rel ? (d.length - i) / rel : 1);
     const buf = ctx.createBuffer(1, d.length, sr);
     buf.getChannelData(0).set(d);
-    return (drumCache[name] = buf);
+    return (drumCache[id] = buf);
   }
-  // toca uma peça; when = tempo do relógio do áudio (0 = agora); pan: -1 esquerda … 1 direita
-  function drum(name, when = 0, gain = 1, pan = 0) {
+  // ambiente (reverberação): resposta de sala sintetizada = ruído que decai, um pouco abafado
+  const ROOMS = { seco: null, sala: [0.7, 0.25], palco: [2.2, 0.32] };
+  let room = "seco", conv = null, wet = null;
+  function setDrumRoom(id) { if (id in ROOMS) room = id; applyRoom(); }
+  function applyRoom() {
+    if (!ctx || !drumBus) return;
+    // cria um reverb novo a cada troca (alguns navegadores não deixam trocar o "buffer" de um que já existe)
+    if (conv) { try { drumBus.disconnect(conv); } catch (e) {} conv.disconnect(); conv = null; }
+    const R = ROOMS[room];
+    if (!R) return;
+    if (!wet) { wet = ctx.createGain(); wet.connect(out); }
+    const sr = ctx.sampleRate, n = Math.floor(sr * R[0]), pre = Math.floor(sr * 0.012), ir = ctx.createBuffer(2, n + pre, sr);
+    for (let c = 0; c < 2; c++) {
+      const d = biquad(noiseArr(n), sr, "lp", 5500, 0.7), ch = ir.getChannelData(c);
+      for (let i = 0; i < n; i++) ch[pre + i] = d[i] * Math.exp((-6.9 * i) / n);
+    }
+    conv = ctx.createConvolver(); conv.buffer = ir; wet.gain.value = R[1];
+    drumBus.connect(conv); conv.connect(wet);
+  }
+  // toca uma peça; when = tempo do relógio do áudio (0 = agora); pan: -1 esquerda … 1 direita; kit = som (ver KITS)
+  function drum(name, when = 0, gain = 1, pan = 0, kit = "acustica") {
     if (!init()) return;
-    if (!drumBus) { drumBus = ctx.createGain(); drumBus.gain.value = 0.9; drumBus.connect(out); }
-    const buf = drumBuffer(name);
+    if (!drumBus) { drumBus = ctx.createGain(); drumBus.gain.value = 0.9; drumBus.connect(out); applyRoom(); }
+    const buf = drumBuffer(name, kit);
     if (!buf) return;
     const t = Math.max(when, ctx.currentTime + 0.003);
     if ((name === "hhc" || name === "hhp") && hhOpen) { // chimbal fechando corta o aberto
@@ -456,12 +522,13 @@ window.Sound = (() => {
     src.start(t);
     if (name === "hho") hhOpen = { src, g };
   }
-  function warmDrums(names) {
+  function warmDrums(pairs) { // [[peça, kit], …]: prepara os sons aos poucos para não engasgar
     if (!ctx) return;
-    const list = names.filter((n) => !drumCache[n]);
-    const step = () => { const n = list.shift(); if (n === undefined) return; drumBuffer(n); setTimeout(step, 10); };
+    const list = pairs.filter(([n, k]) => !drumCache[k + ":" + n]);
+    const step = () => { const p = list.shift(); if (!p) return; drumBuffer(p[0], p[1]); setTimeout(step, 10); };
     setTimeout(step, 30);
   }
 
-  return { init, unlock, play, harmonic, stopAll, warm, click, freq, setSustain, drum, warmDrums, has: (k) => !!P[k], get ctx() { return ctx; } };
+  return { init, unlock, play, harmonic, stopAll, warm, click, freq, setSustain, drum, warmDrums, setDrumRoom,
+    drumKits: () => Object.entries(KITS).map(([id, k]) => [id, k.name]), has: (k) => !!P[k], get ctx() { return ctx; } };
 })();

@@ -6,19 +6,40 @@ window.Drums = (() => {
   // linhas da grade (de cima para baixo) e teclas no computador
   const PIECES = [
     { id: "crash", name: "Ataque", key: "w" },
+    { id: "splash", name: "Splash", key: "t" },
     { id: "ride", name: "Condução", key: "e" },
     { id: "bell", name: "Cúpula", key: "r" },
+    { id: "china", name: "China", key: "g" },
     { id: "hho", name: "Chimbal aberto", short: "Chimbal ab.", key: "q" },
     { id: "hhc", name: "Chimbal", key: "a" },
     { id: "tom1", name: "Tom 1", key: "s" },
     { id: "tom2", name: "Tom 2", key: "d" },
+    { id: "tom3", name: "Tom 3", key: "h" },
     { id: "snare", name: "Caixa", key: "x" },
     { id: "rim", name: "Aro", key: "c" },
+    { id: "cowbell", name: "Cowbell", key: "b" },
     { id: "floor", name: "Surdo", key: "f" },
     { id: "kick", name: "Bumbo", key: "z" },
     { id: "hhp", name: "Chimbal (pé)", short: "Chimbal pé", key: "v" },
   ];
   const PNAME = Object.fromEntries(PIECES.map((p) => [p.id, p.name]));
+  // peças para montar a própria bateria (algumas juntam mais de um som: caixa + aro, chimbal + pedal…)
+  const UNITS = [
+    { id: "kick", name: "Bumbo", parts: ["kick"] },
+    { id: "snare", name: "Caixa", parts: ["snare", "rim"] },
+    { id: "hh", name: "Chimbal", parts: ["hhc", "hho", "hhp"] },
+    { id: "tom1", name: "Tom 1", parts: ["tom1"] },
+    { id: "tom2", name: "Tom 2", parts: ["tom2"] },
+    { id: "tom3", name: "Tom 3", parts: ["tom3"], extra: true },
+    { id: "floor", name: "Surdo", parts: ["floor"] },
+    { id: "crash", name: "Ataque", parts: ["crash"] },
+    { id: "splash", name: "Splash", parts: ["splash"], extra: true },
+    { id: "ride", name: "Condução", parts: ["ride", "bell"] },
+    { id: "china", name: "China", parts: ["china"], extra: true },
+    { id: "cowbell", name: "Cowbell", parts: ["cowbell"], extra: true },
+  ];
+  const UNIT_OF = {};
+  for (const u of UNITS) for (const p of u.parts) UNIT_OF[p] = u.id;
 
   // Levadas: um caractere por passo — X acento, x normal, g nota fantasma (bem fraca), - pausa.
   // per = passos por tempo (2 = colcheias, 3 = tercinas, 4 = semicolcheias). Os ritmos brasileiros são
@@ -78,8 +99,10 @@ window.Drums = (() => {
     return { grace, strokes: [...s].map((c) => ({ hand: c.toLowerCase(), acc: c !== c.toLowerCase() })) };
   };
 
-  let st = { view: "kit", groove: "rock", gbpm: {}, edits: {}, rud: "single", rbpm: 80, click: true, accel: false, allRows: false };
+  let st = { view: "kit", groove: "rock", gbpm: {}, edits: {}, rud: "single", rbpm: 80, click: true, accel: false, allRows: false,
+    kit: "acustica", room: "seco", custom: [] }; // custom: [{ id, name, units: { peça: som } }]
   try { Object.assign(st, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  if (!Array.isArray(st.custom)) st.custom = [];
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
   const groove = () => GROOVES.find((g) => g.id === st.groove) || GROOVES[0];
   const rud = () => RUDS.find((r) => r.id === st.rud) || RUDS[0];
@@ -89,10 +112,25 @@ window.Drums = (() => {
   const VAL = { X: 2, x: 1, g: 3 }, GAIN = { 1: 0.75, 2: 1, 3: 0.28 }, CH = ["-", "x", "X", "g"];
   const cellVal = (rows, id, i) => VAL[(rows[id] || "")[i]] || 0;
 
-  let root, visible = false;
+  let root, visible = false, editing = false;
+
+  // ---------- qual bateria / som de cada peça ----------
+  const PRESETS = window.Sound.drumKits(); // [[id, nome], …] baterias prontas
+  const isPreset = (id) => PRESETS.some((k) => k[0] === id);
+  const customKit = () => st.custom.find((c) => c.id === st.kit) || null;
+  if (!isPreset(st.kit) && !customKit()) st.kit = "acustica";
+  // som (id de bateria pronta) de uma peça na bateria atual; null = peça não está nela
+  function soundOf(p) {
+    const u = UNIT_OF[p], c = customKit();
+    if (c) return c.units[u] || null;
+    return UNITS.find((x) => x.id === u).extra ? null : st.kit;
+  }
+  const play = (p, when = 0, gain = 1, pan = 0) => { const k = soundOf(p); if (k) window.Sound.drum(p, when, gain, pan, k); };
+  const warm = () => window.Sound.warmDrums(PIECES.filter((p) => soundOf(p.id)).map((p) => [p.id, soundOf(p.id)]));
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
   // ---------- desenho do kit (visto de cima) ----------
-  // st.rot: kit girado 90° (horário), bom para o celular em pé. Os textos continuam de pé.
+  // st.rot: kit girado 90° (horário), bom para o celular em pé; os nomes giram junto.
   function kitSVG() {
     const drum = (p, cx, cy, r, label, extra = "") =>
       `<g class="dk-g" data-g="${p}"><circle class="dk-shell" cx="${cx}" cy="${cy}" r="${r}"/><circle class="dk-head" data-p="${p}" cx="${cx}" cy="${cy}" r="${r - 6}"/>` +
@@ -100,6 +138,13 @@ window.Drums = (() => {
     const key = (k, x, y) => `<text class="dk-key" x="${x}" y="${y}">${k.toUpperCase()}</text>`;
     return `<svg class="dk" viewBox="${st.rot ? "0 0 470 640" : "0 0 640 470"}" role="img" aria-label="Bateria">
       <g${st.rot ? ' transform="translate(470 0) rotate(90)"' : ""}>
+      <g class="dk-g" data-g="splash"><circle class="dk-cym" data-p="splash" cx="335" cy="78" r="44"/><circle class="dk-bolt" cx="335" cy="78" r="4"/>
+        <text class="dk-lbl dk-sm" x="335" y="70">Splash</text>${key("t", 335, 96)}</g>
+      <g class="dk-g" data-g="china"><circle class="dk-cym dk-china" data-p="china" cx="598" cy="282" r="38"/><circle class="dk-bolt" cx="598" cy="282" r="4"/>
+        <text class="dk-lbl dk-sm" x="598" y="276">China</text>${key("g", 598, 300)}</g>
+      ${drum("tom3", 590, 422, 42, "Tom 3", key("h", 590, 444))}
+      <g class="dk-g" data-g="cowbell"><rect class="dk-pedal" data-p="cowbell" x="298" y="261" width="64" height="25" rx="7"/>
+        <text class="dk-small dk-on" x="330" y="278">Cowbell</text></g>
       <g class="dk-g" data-g="kick"><rect class="dk-shell" x="250" y="290" width="160" height="150" rx="22"/>
         <rect class="dk-head" data-p="kick" x="258" y="298" width="144" height="134" rx="16"/>
         <rect class="dk-pedal" data-p="kick" x="315" y="440" width="30" height="26" rx="5"/>
@@ -128,19 +173,13 @@ window.Drums = (() => {
   function drawKit() {
     const card = root.querySelector(".dr-kit");
     card.querySelector(".dk").outerHTML = kitSVG();
-    if (!st.rot) return;
-    // desgira cada texto em volta do centro da sua peça: fica de pé e do mesmo lado da peça que antes
-    for (const g of card.querySelectorAll(".dk-g")) {
-      const sh = g.querySelector("circle, rect"), n = (a) => +sh.getAttribute(a);
-      const cx = sh.tagName === "circle" ? n("cx") : n("x") + n("width") / 2;
-      const cy = sh.tagName === "circle" ? n("cy") : n("y") + n("height") / 2;
-      g.querySelectorAll("text").forEach((t) => t.setAttribute("transform", `rotate(-90 ${cx} ${cy})`));
-    }
+    // só as peças que estão na bateria escolhida (os nomes giram junto com o kit)
+    for (const g of card.querySelectorAll(".dk-g")) if (!soundOf(g.dataset.g)) g.remove();
   }
 
   function hit(p, gain = 1) {
     window.Sound.unlock();
-    window.Sound.drum(p, 0, gain);
+    play(p, 0, gain);
     flash(p);
   }
   function flash(p) {
@@ -158,10 +197,17 @@ window.Drums = (() => {
         </div>
         <button class="icon-btn rot fullbtn" id="dr-full" data-act="full" aria-label="Tela cheia" title="Tela cheia, com a tela sempre acesa (Esc sai)"><svg class="i-in" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="i-out" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
       </div>
+      <div class="dr-snd">
+        <label class="dr-sel"><span>Bateria</span><select id="dr-kit" aria-label="Bateria"></select></label>
+        <button class="btn" id="dr-editbtn" hidden>Editar</button>
+        <label class="dr-sel dr-room"><span>Ambiente</span><select id="dr-room" aria-label="Ambiente (eco)">
+          <option value="seco">Seco</option><option value="sala">Sala</option><option value="palco">Palco</option></select></label>
+      </div>
       <div class="dr-pane" data-pane="kit">
         <div class="card dr-kit"><svg class="dk"></svg>
           <button class="icon-btn dr-rot" id="dr-rot" aria-label="Girar a bateria 90°" title="Girar a bateria 90°"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></div>
         <p class="hint dr-center">Toque nas peças para ouvir. No computador, use as teclas mostradas (Z bumbo, X caixa, A chimbal…).</p>
+        <div class="card dr-edit" id="dr-edit" hidden></div>
       </div>
       <div class="dr-pane" data-pane="grooves">
         <div class="card mt-grid">
@@ -207,6 +253,22 @@ window.Drums = (() => {
       if (!b || b.dataset.act) return; // tela cheia: quem cuida é o app.js
       window.Sound.unlock();
       if (b.closest("#dr-view")) { st.view = b.dataset.v; save(); paint(); }
+      else if (b.id === "dr-editbtn") { editing = !editing; if (editing) { st.view = "kit"; save(); paint(); } paintEdit(true); }
+      else if (b.id === "dr-edone") { editing = false; paintEdit(); }
+      else if (b.id === "dr-edel") {
+        const c = customKit();
+        if (c && confirm(`Excluir a bateria "${c.name}"?`)) {
+          st.custom = st.custom.filter((x) => x !== c); st.kit = "acustica"; editing = false; save(); kitChanged();
+        }
+      }
+      else if (b.dataset.add || b.dataset.rm) { // põe/tira uma peça da bateria montada
+        const c = customKit(), u = b.dataset.add || b.dataset.rm;
+        if (!c) return;
+        if (b.dataset.add) c.units[u] = "acustica"; else delete c.units[u];
+        save(); drawKit(); paintGrid(); paintEdit(); warm();
+        if (b.dataset.add) hit(UNITS.find((x) => x.id === u).parts[0]);
+      }
+      else if (b.dataset.try) hit(UNITS.find((x) => x.id === b.dataset.try).parts[0]);
       else if (b.id === "dr-rot") {
         st.rot = !st.rot; save(); drawKit();
         const k = root.querySelector(".dk"); k.classList.add("turn");
@@ -241,6 +303,33 @@ window.Drums = (() => {
       inp.addEventListener("focus", () => inp.select());
       inp.addEventListener("blur", () => paintBpm());
     }
+    root.querySelector("#dr-kit").addEventListener("change", (e) => {
+      window.Sound.unlock();
+      const v = e.target.value;
+      if (v === "__new") { // nova bateria: começa como cópia da que estava escolhida
+        const c = customKit(), units = {};
+        for (const u of UNITS) { const k = soundOf(u.parts[0]); if (k) units[u.id] = k; }
+        let n = st.custom.length + 1;
+        while (st.custom.some((x) => x.name === `Minha bateria ${n}`)) n++;
+        const nk = { id: "c" + Date.now().toString(36), name: `Minha bateria ${n}`, units: c ? { ...c.units } : units };
+        st.custom.push(nk); st.kit = nk.id; editing = true; st.view = "kit";
+      } else { st.kit = v; editing = false; }
+      save(); kitChanged(true);
+    });
+    root.querySelector("#dr-room").addEventListener("change", (e) => {
+      st.room = e.target.value; save(); window.Sound.setDrumRoom(st.room);
+      window.Sound.unlock(); hit("snare");
+    });
+    root.querySelector("#dr-edit").addEventListener("change", (e) => {
+      const c = customKit();
+      if (!c) return;
+      if (e.target.id === "dr-ename") { c.name = e.target.value.trim().slice(0, 30) || "Minha bateria"; save(); paintKitSel(); }
+      else if (e.target.dataset.usnd) {
+        const u = e.target.dataset.usnd;
+        c.units[u] = e.target.value; save(); warm();
+        window.Sound.unlock(); hit(UNITS.find((x) => x.id === u).parts[0]);
+      }
+    });
     root.querySelector("#dr-gclick").addEventListener("change", (e) => { st.click = e.target.checked; save(); paint(); });
     root.querySelector("#dr-rclick").addEventListener("change", (e) => { st.click = e.target.checked; save(); paint(); });
     root.querySelector("#dr-accel").addEventListener("change", (e) => { st.accel = e.target.checked; save(); });
@@ -256,7 +345,44 @@ window.Drums = (() => {
       const p = PIECES.find((x) => x.key === e.key.toLowerCase());
       if (p && st.view === "kit") { e.preventDefault(); hit(p.id); }
     });
-    paint();
+    window.Sound.setDrumRoom(st.room);
+    root.querySelector("#dr-room").value = st.room;
+    paint(); paintKitSel(); paintEdit();
+  }
+
+  // ---------- escolher / montar bateria ----------
+  function paintKitSel() {
+    const sel = root.querySelector("#dr-kit");
+    sel.innerHTML = PRESETS.map(([id, n]) => `<option value="${id}">${n}${id === "acustica" ? " (padrão)" : ""}</option>`).join("") +
+      `<option value="__new">＋ Criar outra…</option>` +
+      (st.custom.length ? `<optgroup label="Minhas baterias">${st.custom.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</optgroup>` : "");
+    sel.value = st.kit;
+    root.querySelector("#dr-editbtn").hidden = !customKit();
+    root.querySelector("#dr-editbtn").textContent = editing ? "Fechar edição" : "Editar";
+  }
+  function kitChanged(demo) {
+    paint(); paintKitSel(); drawKit(); paintEdit(true); warm();
+    if (demo) { hit("kick"); setTimeout(() => hit("snare"), 240); setTimeout(() => hit("hhc"), 480); }
+  }
+  function paintEdit(scroll) {
+    const box = root.querySelector("#dr-edit"), c = customKit();
+    box.hidden = !(editing && c);
+    paintKitSel();
+    if (box.hidden) return;
+    const opts = (cur) => PRESETS.map(([id, n]) => `<option value="${id}"${id === cur ? " selected" : ""}>Som: ${n}</option>`).join("");
+    const inKit = UNITS.filter((u) => c.units[u.id]), out = UNITS.filter((u) => !c.units[u.id]);
+    box.innerHTML = `
+      <div class="dr-ehead"><input id="dr-ename" value="${esc(c.name)}" maxlength="30" aria-label="Nome da bateria" autocomplete="off"><button class="play" id="dr-edone">Pronto</button></div>
+      <div class="lbl">Peças da sua bateria</div>
+      <div class="dr-elist">${inKit.map((u) => `<div class="dr-erow">
+        <button class="dr-etry" data-try="${u.id}" aria-label="Ouvir ${u.name}">▶</button><b>${u.name}</b>
+        <select data-usnd="${u.id}" aria-label="Som do ${u.name}">${opts(c.units[u.id])}</select>
+        <button class="dr-erm" data-rm="${u.id}" aria-label="Tirar ${u.name}" title="Tirar da bateria">×</button></div>`).join("") || `<p class="hint">Nenhuma peça ainda: adicione abaixo.</p>`}</div>
+      <div class="lbl">Adicionar peça</div>
+      <div class="chips">${out.map((u) => `<button class="chip" data-add="${u.id}">＋ ${u.name}</button>`).join("") || `<span class="hint">Todas as peças já estão na bateria.</span>`}</div>
+      <p class="hint">Toque em ＋ para colocar a peça no desenho. Cada peça pode ter o som de qualquer bateria pronta (escolha no menu ao lado do nome); × tira a peça.</p>
+      <button class="btn dr-edel" id="dr-edel">Excluir esta bateria</button>`;
+    if (scroll) setTimeout(() => box.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
   }
 
   function paint() {
@@ -285,7 +411,7 @@ window.Drums = (() => {
 
   function paintGrid() {
     const g = groove(), rows = gRows(g), n = gSteps(g), beats = n / g.per;
-    const used = PIECES.filter((p) => st.allRows || rows[p.id] && /[xXg]/.test(rows[p.id]));
+    const used = PIECES.filter((p) => soundOf(p.id) && (st.allRows || rows[p.id] && /[xXg]/.test(rows[p.id])));
     // uma coluna estreita vazia entre os tempos separa os grupos sem empurrar as casas
     const gap = (i) => (i && i % g.per === 0 ? `<span class="dr-gap"></span>` : "");
     const cells = used.map((p) => {
@@ -310,7 +436,7 @@ window.Drums = (() => {
     rows[id] = arr.join("");
     st.edits[g.id] = rows; save();
     b.className = b.className.replace(/v\d/, "v" + nv);
-    if (nv) window.Sound.drum(id, 0, GAIN[nv]);
+    if (nv) play(id, 0, GAIN[nv]);
   }
 
   function paintSticking() {
@@ -333,7 +459,7 @@ window.Drums = (() => {
     const ctx = window.Sound.init();
     if (!ctx) return;
     playing = kind; idx = 0; loops = 0; queue = [];
-    window.Sound.warmDrums(PIECES.map((p) => p.id));
+    warm();
     nextT = ctx.currentTime + 0.1;
     timer = setInterval(tick, 25);
     tick(); draw();
@@ -353,7 +479,7 @@ window.Drums = (() => {
       if (playing === "groove") {
         const g = groove(), rows = gRows(g), n = gSteps(g), step = 60 / gBpm(g) / g.per;
         if (idx >= n) idx = 0;
-        for (const p of PIECES) { const v = cellVal(rows, p.id, idx); if (v) S.drum(p.id, nextT, GAIN[v]); }
+        for (const p of PIECES) { const v = cellVal(rows, p.id, idx); if (v) play(p.id, nextT, GAIN[v]); }
         if (st.click && idx % g.per === 0) S.click(nextT, idx === 0 ? 2 : 0, "click");
         queue.push({ t: nextT, i: idx });
         nextT += step; idx = (idx + 1) % n;
@@ -365,9 +491,9 @@ window.Drums = (() => {
           const t = nextT + (j * step) / k, pan = s.hand === "r" ? 0.3 : -0.3;
           if (j === 0 && p.grace) { // notas de enfeite da outra mão, logo antes
             const gap = Math.min(0.03, step * 0.25);
-            for (let q = p.grace; q >= 1; q--) S.drum("snare", t - gap * q, 0.22, -pan);
+            for (let q = p.grace; q >= 1; q--) play("snare", t - gap * q, 0.22, -pan);
           }
-          S.drum("snare", t, s.acc ? 1 : 0.55, pan);
+          play("snare", t, s.acc ? 1 : 0.55, pan);
         });
         if (st.click && idx % r.per === 0) S.click(nextT, idx === 0 ? 2 : 0, "click");
         queue.push({ t: nextT, i: idx });
